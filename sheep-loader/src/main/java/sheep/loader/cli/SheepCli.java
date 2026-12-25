@@ -9,6 +9,7 @@ import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.loader.util.GameTarget;
 import sheep.loader.util.Hashes;
 
 import java.io.IOException;
@@ -51,14 +52,14 @@ public final class SheepCli {
     }
 
     private static OverlayContext buildOverlayContext(Path gameDir) throws IOException {
-        Path exe = gameDir.resolve("aoh3.exe");
-        if (!Files.isRegularFile(exe)) {
-            throw new IOException("aoh3.exe not found in " + gameDir);
+        Path exe = GameTarget.resolve(gameDir);
+        if (exe == null) {
+            throw new IOException("aoh3.exe / game.jar not found in " + gameDir);
         }
         String sha = Hashes.sha256Hex(exe);
         Adapter adapter = AdapterGenerator.resolveAdapter(gameDir, exe, SheepCli.class.getClassLoader());
         if (adapter == null) {
-            throw new IOException("no adapter for aoh3.exe sha256 " + sha + " and auto-adaptation failed");
+            throw new IOException("no adapter for " + GameTarget.name(exe) + " sha256 " + sha + " and auto-adaptation failed");
         }
         Path sheepHome = gameDir.resolve("sheep-mod");
         SheepLog log = SheepLog.silent();
@@ -111,11 +112,12 @@ public final class SheepCli {
 
             Adapter adapter = null;
             Path gameDirNorm = gameDir == null ? null : gameDir.toAbsolutePath().normalize();
-            if (gameDirNorm != null && Files.isRegularFile(gameDirNorm.resolve("aoh3.exe"))) {
-                String sha = Hashes.sha256Hex(gameDirNorm.resolve("aoh3.exe"));
-                adapter = AdapterGenerator.resolveAdapter(gameDirNorm, gameDirNorm.resolve("aoh3.exe"), SheepCli.class.getClassLoader());
+            Path target = gameDirNorm == null ? null : GameTarget.resolve(gameDirNorm);
+            if (target != null) {
+                String sha = Hashes.sha256Hex(target);
+                adapter = AdapterGenerator.resolveAdapter(gameDirNorm, target, SheepCli.class.getClassLoader());
                 if (adapter == null) {
-                    problems.add("no adapter for aoh3.exe sha256 " + sha + " and auto-adaptation failed (game compatibility not checked)");
+                    problems.add("no adapter for " + GameTarget.name(target) + " sha256 " + sha + " and auto-adaptation failed (game compatibility not checked)");
                 }
             }
 
@@ -476,7 +478,7 @@ public final class SheepCli {
                 code = dumpOverlay(gameDir, json, System.out);
             } else if ("gen-adapter".equals(cmd)) {
                 if (args.length < 2) {
-                    System.out.println("usage: gen-adapter <aoh3.exe> [--output <adapter.json>]");
+                    System.out.println("usage: gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>]");
                 } else {
                     Path output = null;
                     for (int i = 2; i < args.length; i++) {

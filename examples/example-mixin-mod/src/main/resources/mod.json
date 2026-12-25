@@ -2,8 +2,8 @@
   "schema": 2,
   "id": "sheep.example.mixin",
   "name": "Sheep Example Mixin Mod",
-  "version": "0.6.0",
-  "loaderApi": "^0.6.0",
+  "version": "0.6.1",
+  "loaderApi": "^0.6.1",
   "game": ["aoh3-win32-*"],
   "mixins": ["sheep.example.mixin.mixins.json"]
 }

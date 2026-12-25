@@ -1,4 +1,4 @@
-# Sheep Mod Loader 0.6.0 for Age of History 3
+# Sheep Mod Loader 0.6.1 for Age of History 3
 
 Fabric 风格的《文明时代 3 / Age of History 3》mod 加载器：
 
@@ -9,21 +9,24 @@ Fabric 风格的《文明时代 3 / Age of History 3》mod 加载器：
 - **双重许可证**：`GPL-3.0-or-later`（`LICENSE`）或经版权持有人书面授权的 `Sheep Authorized Closed-Source License`（`LICENSE-CLOSED-SOURCE.md`）；未授权闭源不被允许，下游闭源须另行取得授权。
 - mod 目录：`./sheep-mod/`。
 
-> **受支持的 `aoh3.exe` 构建（精确哈希）**
+> **受支持的游戏构建（精确哈希）**
 >
-> | 构建 | 大小 | SHA-256 | 适配器 |
-> |---|---|---|---|
-> | 2024-10-21 | 31,075,239 | `df18d075d69daa917696dbc1c39152310cd87a961786251dd64d656149af6153` | `aoh3-win32-20241021` |
-> | 2024-10-25 | 28,748,676 | `7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc` | `aoh3-win32-20241025` |
+> 支持两种目录布局：旧版 fat jar `aoh3.exe`，以及 **Steam 新版 `game.jar` + `jre/`**（0.6.1 起）。
 >
-> 两个构建的 `AA_Game`、`FileManager`、`Game_Calendar`、`MenuManager` 等关键类结构一致；`GameThread` 字节码有差异，已分别登记。其他版本会被拒绝。
+> | 构建 | 文件 | 大小 | SHA-256 | 适配器 |
+> |---|---|---|---|---|
+> | 2024-10-21 | `aoh3.exe` | 31,075,239 | `df18d075d69daa917696dbc1c39152310cd87a961786251dd64d656149af6153` | `aoh3-win32-20241021` |
+> | 2024-10-25 | `aoh3.exe` | 28,748,676 | `7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc` | `aoh3-win32-20241025` |
+> | 2026-12-19（Steam） | `game.jar` | 22,480,739 | `d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d` | `aoh3-win32-20261219` |
+>
+> 安装器/加载器自动识别 `game.jar`（优先）或 `aoh3.exe`；13 个 Hook 类 / 35 条 Hook 在三个构建上全部命中。其他版本会自动尝试 `AdapterGenerator`，必需 Hook 缺失则拒绝安装。
 
 ---
 
 ## 1. 发布包结构
 
 ```text
-sheep-loader-0.5.1/
+sheep-loader-0.6.1/
 ├─ install.bat / uninstall.bat      # Windows 安装/卸载
 ├─ install.sh  / uninstall.sh       # Linux（游戏由 Wine 运行）
 ├─ sheep-installer.jar              # GUI 管理器（双击）+ install/status/doctor/launch/check-update/gui 等命令
@@ -53,11 +56,14 @@ sheep-loader-0.5.1/
 install.bat "D:\SteamLibrary\steamapps\common\Age of History 3"
 ```
 
-或把发布包放到 `aoh3.exe` 同级后双击 `install.bat`。安装器会把：
+或把发布包放到游戏目录（含 `aoh3.exe` 或 Steam `game.jar` 的层级）后双击 `install.bat`。安装器会把：
 
 - 加载器安装到 `sheep-mod/.sheep/`（`loader/`、`lib/`、`adapters/`、`bin/`、`state.json`、`manifest.sha256`）；
 - `sheep-api.jar` 作为普通 mod 安装到 `sheep-mod/sheep-api.jar`；
 - 生成 `sheep-mod/.sheep/bin/` 下的 `sheep-play`、`sheep-play-debug`、`sheep-doctor`、`sheep-safe-mode`、`sheep-manager` 脚本（`.bat` / `.sh`）。
+
+> Steam 新版（`game.jar` + `jre/`，无 `aoh3.exe`）：安装器会自动以 `game.jar` 的 SHA-256 选择适配器并在 `state.json` 记录 `launchFile`；启动脚本自动检测 `game.jar` 并用 `-cp game.jar aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher` 启动。
+> Linux 下通过 Wine 启动脚本同样支持 `game.jar`；正版 Steam 客户端运行时请保留 Steam 启动，或按需用脚本 + 已登录的 Steam。
 - Windows 下也可直接双击 `sheep-installer.jar` 打开图形管理器；已安装后运行 `sheep-mod/.sheep/bin/sheep-manager.bat`（Linux 为 `.sh`）。
 
 启动：
@@ -93,7 +99,7 @@ Windows 可设置同名环境变量 `SHEEP_SAFE_MODE=1`、`SHEEP_DISABLE_MODS=mo
 java -jar sheep-cli.jar launch --debug --game-dir <游戏目录>            # 通过脚本启动（--safe-mode / --disable-mod id / --disable-steam-api 可选）
 java -jar sheep-cli.jar gui --lang zh_CN --game-dir <游戏目录>           # 打开图形管理器
 java -jar sheep-cli.jar check-update --game-dir <游戏目录> [--force]    # 检查更新源
-java -jar sheep-cli.jar gen-adapter <aoh3.exe> [--output <adapter.json>] # 为未知/新版 aoh3.exe 自动生成适配器
+java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # 为未知/新版游戏自动生成适配器
 ```
 
 更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"0.5.1","url":"...","notes":"..."}`，结果缓存 3 天。
@@ -143,7 +149,7 @@ FrameEvent: frames=1
 
 ---
 
-## 2.6 0.6.0 变更与源码仓库说明
+## 2.6 0.6.1 变更与源码仓库说明
 
 - **仅 PC 端**：本仓库只包含桌面端（Windows/Linux）加载器、API、安装器与桌面示例。手机端运行时/修改工具在**独立的私有仓库**开发，不在此仓库中。
 - **共享核心**：`sheep-core` 模块承载 `OverlayEngine`、JSON 补丁、`ModResolver`、`GameHooks`、日志等纯 Java 核心；`sheep-loader`（Agent）与 `sheep-installer` 的 shaded jar 内嵌这些类，`sheep-api` 通过 `sheep-loader` 依赖使用它们。
@@ -176,7 +182,7 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-也可以直接从本机已有的 0.6.0 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
+也可以直接从本机已有的 0.6.1 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
 
 ## 3. 0.5.1 已实现能力
 
@@ -229,7 +235,7 @@ done
 
 - 单元测试（Maven）：loader 36 个 + sheep-api 7 个，全部通过（JSON/补丁/依赖/覆盖层/全文件路径覆盖/SheepFiles/适配器/Mixin 配置校验/语言 properties 合并/EventBus/ModConfig/ScreenIds/GameHooks/SheepCli/Hook 变换/新事件桥接/Localization/Actions/日志环形缓冲等）。0.5.1 仅做主机侧单元测试与离线字节码校验，未启动游戏。
 - 0.5.1 体验功能主机侧验证：`gui` 编译/打包通过；`check-update` 用本地 HTTP 更新源验证版本比较/URL/备注输出；安装脚本模板 bash 语法检查；未打开 GUI 实机交互测试。
-- 离线字节码校验（不启动游戏）：`HookTransformerTest` 对 2024-10-21 / 2024-10-25 两个 `aoh3.exe` 中全部 11 个被 Hook 的目标类执行变换，并用 ASM `CheckClassAdapter` 校验通过（`Game_Calendar`、`SaveGameManager`、`Menu_LoadSavedGame`、`MenuManager`、`Menu`、`DiplomacyManager`、`Province`、`Civilization` 等）。
+- 离线字节码校验（不启动游戏）：`HookTransformerTest` 对 2024-10-21 / 2024-10-25 两个 `aoh3.exe` 以及 2026-12-19 Steam `game.jar` 中全部被 Hook 的目标类执行变换，并用 ASM `CheckClassAdapter` 校验通过（`Game_Calendar`、`SaveGameManager`、`Menu_LoadSavedGame`、`MenuManager`、`Menu`、`DiplomacyManager`、`Province`、`Civilization` 等）。`AdapterGeneratorTest` 同时校验三个构建的 13 个目标类 / 35 条 Hook 全部命中。
 - CLI 主机侧验证：在本地游戏目录上执行 `dump-overlay`、`explain-path game/Governments.json`、`check-mod`（示例 data mod）、`doctor` 均返回预期结果；未启动游戏。
 - 语言覆盖主机侧验证（不启动游戏）：用 `LanguageProperties` 对真实 `Bundle.properties`、`Bundle_cn_sp.properties`、`civilizations/Bundle_cn_sp.properties` 做合并，所有原 key 均保留，覆盖 key 生效，新 key 正确追加。示例语言覆盖未做游戏内实机验证。
 - 2024-10-25 构建通过 Wine + 新加载器启动：
@@ -241,18 +247,19 @@ done
 - 2024-10-21 旧构建回归：加载器 0.2.0 + Mixin 子系统 + 示例 mod 通过启动验证（0.2.1 仅增加纯数据语言覆盖层，未再次启动游戏）。
 - 0.5.1 新增功能（GUI 管理器、多语言界面、更新检查、日志捕获、CLI 参数、扩展核心 Hook、安全模式与启动恢复、诊断 CLI、sheep-api 新事件/访问器/动作/字体等）只做了主机侧单元测试、离线字节码校验、CLI 和本地 HTTP 更新源验证，**未启动游戏实机验证**（按约定不再自动启动游戏）。
 - 0.5.1 发布包 SHA-256 见 `dist/sheep-loader-0.5.1-windows-linux.zip.sha256`。
+- 0.6.1 发布包 SHA-256 见 `dist/sheep-loader-0.6.1-windows-linux.zip.sha256`；Steam 正版目录 `Age_of_History_3_steam/` 已完成安装（`launchFile=game.jar`、`adapter=aoh3-win32-20261219`），`doctor` 返回 `Result: OK`；未自动启动游戏，Steam 版实机启动待用户手动验证。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 
 ---
 
-## 5. 已知限制（0.5.1）
+## 5. 已知限制（0.6.1）
 
 - `sheep-api` 是逐步扩展的 API：大量细分事件（战斗/围城/AI 决策/科技等）、完整动作集合、内容查询、配置界面、快捷键等仍在规划中。
 - 自定义 UI 默认仍是拉丁 `BitmapFont`；中文/自定义 TTF 需设置 `UiTheme.fontPath`（如 `ui.theme().useDefaultCjkFont(26)`）并依赖游戏自带 FreeType，0.5.1 未实机验证字体渲染效果。
 - 原版 UI 桥接仍是反射基础版：`NativeMenu.add/remove` 直接修改列表，需在主线程安全时机调用；typed 元素包装尚未提供。已映射 `ScreenIds` 只覆盖一部分原生 View。
 - 0.5.1 新增的核心 Hook 与 `Actions` 依赖游戏方法签名/字段反射，尚未经实机回归；若某项失败应查看 `latest.log` 的 Hook/监听器错误，并用安全模式或 `SHEEP_DISABLE_MODS` 隔离。
 - Mixin/入口类初始化失败会中止带 mod 启动（有意设计，避免 Mixin 半应用）；数据/解析级错误仍按 mod 隔离禁用。
-- 仅支持两个精确 `aoh3.exe` 构建；Mixin 直接依赖游戏内部类名/方法，游戏更新时需自行适配。
+- 已内置 2024-10-21 / 2024-10-25（`aoh3.exe`）与 2026-12-19 Steam `game.jar` 三个精确适配器；其他新版可用 `gen-adapter` 自动适配。Mixin 直接依赖游戏内部类名/方法，游戏更新后若签名变化需重新适配。
 - 无热重载、无脚本 mod 引擎、无游戏内 mod 管理界面。
 - 不提供原生 Linux 版或 macOS 入口；Linux 通过 Wine 运行 Windows 版游戏。
 

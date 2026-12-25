@@ -26,6 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import sheep.loader.cli.SheepCli;
 import sheep.loader.mod.ModResolver;
+import sheep.loader.util.GameTarget;
 import sheep.loader.adapter.Adapter;
 import sheep.loader.adapter.AdapterGenerator;
 
@@ -34,8 +35,8 @@ import sheep.loader.adapter.AdapterGenerator;
  * game files; all managed files live under {@code <game>/sheep-mod/.sheep}.
  */
 public final class InstallerMain {
-    private static final String LOADER_VERSION = "0.6.0";
-    private static final String API_VERSION = "0.6.0";
+    private static final String LOADER_VERSION = "0.6.1";
+    private static final String API_VERSION = "0.6.1";
     private static final String[] TEMPLATES = {
             "sheep-play.bat", "sheep-play-debug.bat", "sheep-doctor.bat", "sheep-safe-mode.bat", "sheep-manager.bat",
             "sheep-play.sh", "sheep-play-debug.sh", "sheep-doctor.sh", "sheep-safe-mode.sh", "sheep-manager.sh"
@@ -155,7 +156,7 @@ public final class InstallerMain {
                 exeArg = positional.get(0);
             }
             if (exeArg == null || exeArg.trim().isEmpty()) {
-                throw new UsageException("gen-adapter expects --exe <aoh3.exe> or a positional path");
+                throw new UsageException("gen-adapter expects --exe <aoh3.exe|game.jar> or a positional path");
             }
             Path output = values.get("--output") == null ? null : Paths.get(values.get("--output"));
             return SheepCli.generateAdapter(Paths.get(exeArg), output, System.out);
@@ -242,7 +243,7 @@ public final class InstallerMain {
         out.println("  launch       [--debug|--safe-mode] [--disable-mod <id>] [--disable-steam-api]");
         out.println("                                   Launch the game through the installed launcher scripts");
         out.println("  gui          [--lang en|zh_CN|zh_TW]  Open the graphical manager (also opens when run with no args)");
-        out.println("  gen-adapter  <aoh3.exe> [--output <file>]  Auto-generate an adapter for a newer game build (validates hook targets)");
+        out.println("  gen-adapter  <aoh3.exe|game.jar> [--output <file>]  Auto-generate an adapter for a newer game build (validates hook targets)");
         out.println("  check-update [--force]           Check configured update source (SHEEP_UPDATE_URL / update-source.txt)");
         out.println("  uninstall    [--purge]           Remove sheep-mod/.sheep (--purge removes all of sheep-mod)");
         out.println("  version                          Print installer version");
@@ -253,8 +254,8 @@ public final class InstallerMain {
         out.println("Safe mode: launch sheep-safe-mode (.bat/.sh), or set SHEEP_SAFE_MODE=1 / -Dsheep.safeMode=true.");
         out.println("Disable selected mods: SHEEP_DISABLE_MODS=mod.a,mod.b or -Dsheep.disableMods=mod.a,mod.b.");
         out.println();
-        out.println("If --game-dir is omitted, the current directory is used (it must contain aoh3.exe).");
-        out.println("The installer never modifies aoh3.exe, jre/, game/, gfx/, ui/, audio/ or map/.");
+        out.println("If --game-dir is omitted, the current directory is used (it must contain aoh3.exe or Steam game.jar).");
+        out.println("The installer never modifies aoh3.exe, game.jar, jre/, game/, gfx/, ui/, audio/, map/ or mods/.");
     }
 
     static Path resolveGameDir(String arg) throws UsageException {
@@ -303,12 +304,13 @@ public final class InstallerMain {
     // ------------------------------------------------------------------
 
     static int install(Path gameDir, Path payload) throws Exception {
-        Path exe = gameDir.resolve("aoh3.exe");
-        if (!Files.isRegularFile(exe)) {
-            System.err.println("[sheep] aoh3.exe not found in " + gameDir);
-            System.err.println("[sheep] Point --game-dir at the Age of History 3 installation folder.");
+        Path exe = GameTarget.resolve(gameDir);
+        if (exe == null) {
+            System.err.println("[sheep] aoh3.exe / game.jar not found in " + gameDir);
+            System.err.println("[sheep] Point --game-dir at the Age of History 3 installation folder (legacy aoh3.exe or Steam game.jar layout).");
             return 2;
         }
+        final String targetName = GameTarget.name(exe);
         String exeSha = sha256(exe);
         Path srcAgent = payload.resolve("loader").resolve("sheep-agent.jar");
         Path srcApiMod = payload.resolve("api").resolve("sheep-api.jar");
@@ -334,7 +336,7 @@ public final class InstallerMain {
             generated = AdapterGenerator.generate(exe);
             if (!generated.supported) {
                 System.err.println("[sheep] Unsupported game version.");
-                System.err.println("[sheep] No bundled adapter for aoh3.exe with sha256 " + exeSha);
+                System.err.println("[sheep] No bundled adapter for " + targetName + " with sha256 " + exeSha);
                 if (!generated.missingRequired.isEmpty()) {
                     System.err.println("[sheep] Missing required hook targets: " + generated.missingRequired);
                 }
@@ -350,7 +352,7 @@ public final class InstallerMain {
         String adapterId = jsonString(adapterText, "adapterId", exeSha.substring(0, 12));
         String gameVersion = jsonString(adapterText, "gameVersion", adapterId);
         if (generatedAdapter) {
-            System.out.println("[sheep] No bundled adapter; generated " + adapterId + " for this aoh3.exe");
+            System.out.println("[sheep] No bundled adapter; generated " + adapterId + " for this " + targetName);
             if (!generated.missingOptional.isEmpty()) {
                 System.out.println("[sheep] WARNING: " + generated.missingOptional.size() + " optional hook target(s) not found; those events will be inactive:");
                 for (int i = 0; i < generated.missingOptional.size(); i++) {
@@ -407,6 +409,7 @@ public final class InstallerMain {
                 + "  \"apiVersion\": \"" + API_VERSION + "\",\n"
                 + "  \"adapterId\": \"" + jsonEscape(adapterId) + "\",\n"
                 + "  \"gameVersion\": \"" + jsonEscape(gameVersion) + "\",\n"
+                + "  \"launchFile\": \"" + jsonEscape(targetName) + "\",\n"
                 + "  \"exeSha256\": \"" + exeSha + "\",\n"
                 + "  \"exeSize\": " + Files.size(exe) + ",\n"
                 + "  \"installedAt\": \"" + Instant.now().toString() + "\",\n"
@@ -473,11 +476,13 @@ public final class InstallerMain {
         System.out.println("API version    : " + jsonString(stateText, "apiVersion", "?"));
         System.out.println("Adapter        : " + jsonString(stateText, "adapterId", "?"));
         String expectedSha = jsonString(stateText, "exeSha256", "");
-        String actualSha = sha256(gameDir.resolve("aoh3.exe"));
-        System.out.println("aoh3.exe sha256: " + actualSha);
-        System.out.println("Game matches   : " + (expectedSha.equalsIgnoreCase(actualSha) ? "yes" : "NO"));
+        Path target = GameTarget.resolve(gameDir);
+        String actualSha = target == null ? "" : sha256(target);
+        System.out.println("Launch file    : " + (target == null ? "MISSING (aoh3.exe / game.jar)" : GameTarget.name(target)));
+        System.out.println((target == null ? "game" : GameTarget.name(target)) + " sha256: " + actualSha);
+        System.out.println("Game matches   : " + (expectedSha.equalsIgnoreCase(actualSha) && target != null ? "yes" : "NO"));
         System.out.println("Mods           : " + countMods(gameDir.resolve("sheep-mod")));
-        return expectedSha.equalsIgnoreCase(actualSha) ? 0 : 1;
+        return expectedSha.equalsIgnoreCase(actualSha) && target != null ? 0 : 1;
     }
 
     static int doctor(Path gameDir) throws IOException {
@@ -485,9 +490,9 @@ public final class InstallerMain {
         List<String> notes = new ArrayList<String>();
         Path sheepHome = gameDir.resolve("sheep-mod");
         Path dotSheep = sheepHome.resolve(".sheep");
-        Path exe = gameDir.resolve("aoh3.exe");
-        if (!Files.isRegularFile(exe)) {
-            problems.add("aoh3.exe is missing in " + gameDir);
+        Path exe = GameTarget.resolve(gameDir);
+        if (exe == null) {
+            problems.add("aoh3.exe / game.jar is missing in " + gameDir);
         }
         Path jreJava = gameDir.resolve("jre").resolve("bin").resolve("java.exe");
         Path jreJavaw = gameDir.resolve("jre").resolve("bin").resolve("javaw.exe");
@@ -502,7 +507,7 @@ public final class InstallerMain {
             String expected = jsonString(stateText, "exeSha256", "");
             String actual = Files.isRegularFile(exe) ? sha256(exe) : "";
             if (!expected.equalsIgnoreCase(actual)) {
-                problems.add("aoh3.exe changed since installation: expected " + expected + ", got " + actual + " (re-run install)");
+                problems.add("game archive changed since installation: expected " + expected + ", got " + actual + " (re-run install)");
             }
             notes.add("loader " + jsonString(stateText, "loaderVersion", "?") + ", adapter " + jsonString(stateText, "adapterId", "?"));
         }
@@ -547,10 +552,10 @@ public final class InstallerMain {
                 problems.add("required file missing: " + rel);
             }
         }
-        if (Files.isRegularFile(exe)) {
+        if (exe != null) {
             String sha = sha256(exe);
             if (!Files.isRegularFile(dotSheep.resolve("adapters").resolve(sha + ".json"))) {
-                problems.add("no installed adapter for aoh3.exe sha256 " + sha);
+                problems.add("no installed adapter for " + GameTarget.name(exe) + " sha256 " + sha);
             }
         }
         notes.add("mods discovered (direct children): " + countMods(sheepHome));

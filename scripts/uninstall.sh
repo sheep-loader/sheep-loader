@@ -42,13 +42,13 @@ done
 
 if [[ -n "$GAME_ARG" ]]; then
   GAME="$(cd -- "$GAME_ARG" 2>/dev/null && pwd)" || fail "Game directory does not exist: $GAME_ARG" 2
-elif [[ -f "$HERE/aoh3.exe" ]]; then
+elif [[ -f "$HERE/game.jar" || -f "$HERE/aoh3.exe" ]]; then
   GAME="$HERE"
-elif [[ -f "$PWD/aoh3.exe" ]]; then
+elif [[ -f "$PWD/game.jar" || -f "$PWD/aoh3.exe" ]]; then
   GAME="$PWD"
 else
   usage >&2
-  fail "Cannot find aoh3.exe. Pass the game directory: ./uninstall.sh /path/to/Age of History 3" 2
+  fail "Cannot find game.jar / aoh3.exe. Pass the game directory: ./uninstall.sh /path/to/Age of History 3" 2
 fi
 [[ -f "$HERE/sheep-installer.jar" ]] || fail "sheep-installer.jar not found next to uninstall.sh" 2
 

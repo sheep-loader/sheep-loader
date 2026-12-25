@@ -14,14 +14,15 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh [game-dir]
 
-game-dir may be omitted when this release folder or the current directory contains aoh3.exe.
+game-dir may be omitted when this release folder or the current directory contains
+Steam game.jar or legacy aoh3.exe.
 
 Environment:
   SHEEP_INSTALLER_VIA=auto|java|wine   force the backend that runs sheep-installer.jar
   SHEEP_WINE=/path/to/wine             Wine binary used for launch/wine fallback (default: wine)
   WINEPREFIX=...                       Wine prefix respected when launching the game
 
-This installer never modifies aoh3.exe, jre/, game/, gfx/, ui/, audio/, map/ or settings/.
+This installer never modifies aoh3.exe, game.jar, jre/, game/, gfx/, ui/, audio/, map/ or settings/.
 After installation launch the modded game with:
   <game-dir>/sheep-mod/.sheep/bin/sheep-play.sh
 EOF
@@ -39,16 +40,22 @@ fi
 
 if [[ $# -ge 1 ]]; then
   GAME="$(cd -- "$1" 2>/dev/null && pwd)" || fail "Game directory does not exist: $1" 2
-elif [[ -f "$HERE/aoh3.exe" ]]; then
+elif [[ -f "$HERE/game.jar" || -f "$HERE/aoh3.exe" ]]; then
   GAME="$HERE"
-elif [[ -f "$PWD/aoh3.exe" ]]; then
+elif [[ -f "$PWD/game.jar" || -f "$PWD/aoh3.exe" ]]; then
   GAME="$PWD"
 else
   usage >&2
-  fail "Cannot find aoh3.exe. Pass the game directory: ./install.sh /path/to/Age of History 3" 2
+  fail "Cannot find game.jar / aoh3.exe. Pass the game directory: ./install.sh /path/to/Age of History 3" 2
 fi
 
-[[ -f "$GAME/aoh3.exe" ]] || fail "aoh3.exe not found in $GAME" 2
+if [[ -f "$GAME/game.jar" ]]; then
+  TARGET="game.jar"
+elif [[ -f "$GAME/aoh3.exe" ]]; then
+  TARGET="aoh3.exe"
+else
+  fail "game.jar / aoh3.exe not found in $GAME" 2
+fi
 [[ -f "$HERE/sheep-installer.jar" ]] || fail "sheep-installer.jar not found next to install.sh" 2
 [[ -d "$HERE/payload" ]] || fail "payload/ not found next to install.sh" 2
 

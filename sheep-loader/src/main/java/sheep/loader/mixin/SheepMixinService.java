@@ -18,6 +18,7 @@ import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.ITransformer;
 import org.spongepowered.asm.service.ITransformerProvider;
 import org.spongepowered.asm.util.ReEntranceLock;
+import sheep.loader.util.GameTarget;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -139,7 +140,10 @@ public final class SheepMixinService implements IMixinService, IClassProvider, I
     public IContainerHandle getPrimaryContainer() {
         try {
             if (gameRoot != null) {
-                return new ContainerHandleURI(gameRoot.resolve("aoh3.exe").toUri());
+                java.nio.file.Path target = GameTarget.resolve(gameRoot);
+                if (target != null) {
+                    return new ContainerHandleURI(target.toUri());
+                }
             }
         } catch (Throwable ignored) {
         }

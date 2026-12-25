@@ -140,7 +140,7 @@ public final class AdapterGenerator {
     public static Result generate(Path exe) {
         if (exe == null || !Files.isRegularFile(exe)) {
             Result r = new Result(false, null, null, null);
-            r.errors.add("aoh3.exe not found: " + exe);
+            r.errors.add("game archive not found: " + exe);
             return r;
         }
         String exeSha;
@@ -150,7 +150,7 @@ public final class AdapterGenerator {
             exeSize = Files.size(exe);
         } catch (IOException e) {
             Result r = new Result(false, null, null, null);
-            r.errors.add("unable to read aoh3.exe: " + e.getMessage());
+            r.errors.add("unable to read game archive: " + e.getMessage());
             return r;
         }
         String shortSha = exeSha.substring(0, 12);
@@ -184,7 +184,7 @@ public final class AdapterGenerator {
                 }
             }
         } catch (IOException e) {
-            result.errors.add("unable to open aoh3.exe as zip/jar: " + e.getMessage());
+            result.errors.add("unable to open game archive as zip/jar: " + e.getMessage());
         }
 
         List<Object> hooks = new ArrayList<Object>();

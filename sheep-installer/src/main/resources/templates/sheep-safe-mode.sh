@@ -15,12 +15,18 @@ fail() {
 
 command -v "$WINE_BIN" >/dev/null 2>&1 || fail "Wine not found ('$WINE_BIN'). Install wine (with 32-bit support) or set SHEEP_WINE=/path/to/wine."
 command -v winepath >/dev/null 2>&1 || fail "winepath not found. It is normally shipped with Wine."
-[[ -f "$GAME/aoh3.exe" ]] || fail "aoh3.exe not found in $GAME"
+TARGET="$GAME/aoh3.exe"
+if [[ -f "$GAME/game.jar" ]]; then
+  TARGET="$GAME/game.jar"
+fi
+[[ -f "$TARGET" ]] || fail "aoh3.exe / game.jar not found in $GAME"
 [[ -f "$GAME/jre/bin/java.exe" ]] || fail "Bundled Windows JRE not found: $GAME/jre/bin/java.exe"
 [[ -f "$SHEEP/.sheep/loader/sheep-agent.jar" ]] || fail "Loader is not installed in $SHEEP/.sheep. Run install.sh first."
 
 GAME_WIN="$(winepath -w "$GAME" | tr -d '\r')"
 SHEEP_WIN="$(winepath -w "$SHEEP" | tr -d '\r')"
+TARGET_NAME="$(basename "$TARGET")"
+TARGET_WIN="$GAME_WIN\\$TARGET_NAME"
 
 printf '[sheep] Linux/Wine SAFE MODE launch (all mods/mixins disabled)\n'
 printf '[sheep] Game root : %s\n' "$GAME"
@@ -39,5 +45,5 @@ exec "$WINE_BIN" "$GAME_WIN\\jre\\bin\\java.exe" \
   -Dsheep.safeMode=true \
   -Dsheep.debug=true \
   "-javaagent:$SHEEP_WIN\\.sheep\\loader\\sheep-agent.jar" \
-  -cp "$GAME_WIN\\aoh3.exe" \
+  -cp "$TARGET_WIN" \
   aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher "$@"

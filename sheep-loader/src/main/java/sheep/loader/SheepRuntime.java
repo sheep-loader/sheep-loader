@@ -15,6 +15,7 @@ import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.loader.util.GameTarget;
 import sheep.loader.util.Hashes;
 
 import java.io.IOException;
@@ -156,10 +157,11 @@ public final class SheepRuntime {
         log.info("Mod root: " + sheepHome);
         log.info("JRE: " + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + ", " + System.getProperty("os.arch") + ")");
 
-        Path exe = gameRoot.resolve("aoh3.exe");
-        if (!Files.isRegularFile(exe)) {
-            throw new IllegalStateException("aoh3.exe was not found in game root " + gameRoot);
+        Path exe = GameTarget.resolve(gameRoot);
+        if (exe == null) {
+            throw new IllegalStateException("aoh3.exe / game.jar was not found in game root " + gameRoot);
         }
+        final String targetName = GameTarget.name(exe);
         String exeSha = Hashes.sha256Hex(exe);
         long exeSize = Files.size(exe);
         adapter = Adapter.forExe(SheepRuntime.class.getClassLoader(), exeSha);
@@ -172,7 +174,7 @@ public final class SheepRuntime {
                 AdapterGenerator.Result gen = AdapterGenerator.generate(exe);
                 if (!gen.supported) {
                     StringBuilder sb = new StringBuilder();
-                    sb.append("Unsupported aoh3.exe (sha256=").append(exeSha).append("). No bundled adapter and auto-adaptation failed");
+                    sb.append("Unsupported game archive " + targetName + " (sha256=").append(exeSha).append("). No bundled adapter and auto-adaptation failed");
                     if (!gen.missingRequired.isEmpty()) sb.append("; missing required: ").append(gen.missingRequired);
                     if (!gen.errors.isEmpty()) sb.append("; errors: ").append(gen.errors);
                     throw new IllegalStateException(sb.toString());
@@ -183,7 +185,7 @@ public final class SheepRuntime {
                     Files.write(autoFile, gen.json.getBytes(StandardCharsets.UTF_8));
                 } catch (IOException ignored) {
                 }
-                log.warn("No bundled adapter for aoh3.exe " + exeSha + "; auto-generated " + gen.adapterId
+                log.warn("No bundled adapter for " + targetName + " " + exeSha + "; auto-generated " + gen.adapterId
                         + " (missing optional hooks: " + gen.missingOptional.size() + ")");
             }
         }
@@ -191,11 +193,11 @@ public final class SheepRuntime {
             throw new IllegalStateException("Adapter exeSha256 mismatch");
         }
         if (adapter.exeSize >= 0 && adapter.exeSize != exeSize) {
-            throw new IllegalStateException("aoh3.exe size " + exeSize + " does not match adapter size " + adapter.exeSize);
+            throw new IllegalStateException(targetName + " size " + exeSize + " does not match adapter size " + adapter.exeSize);
         }
         verifyClassHashes(exe);
         log.info("Adapter: " + adapter.adapterId + " (" + adapter.displayName + ")");
-        log.info("aoh3.exe sha256: " + exeSha);
+        log.info(targetName + " sha256: " + exeSha);
 
         config = ModConfig.load(sheepHome, log);
         java.util.Set<String> forcedDisabled = forcedDisabledMods();
@@ -420,7 +422,7 @@ public final class SheepRuntime {
             for (Map.Entry<String, String> e : adapter.classHashes.entrySet()) {
                 ZipEntry entry = zip.getEntry(e.getKey() + ".class");
                 if (entry == null) {
-                    throw new IllegalStateException("Adapter expects class " + e.getKey() + " which is absent from aoh3.exe");
+                    throw new IllegalStateException("Adapter expects class " + e.getKey() + " which is absent from " + GameTarget.name(exe));
                 }
                 byte[] bytes;
                 try (InputStream in = zip.getInputStream(entry)) {
