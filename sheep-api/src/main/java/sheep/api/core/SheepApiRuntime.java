@@ -42,6 +42,16 @@ public final class SheepApiRuntime {
         WorldCache.invalidate();
         context.logger().info("Sheep API " + context.mod().version() + " initializing");
         rt.registerLoaderHooks();
+        try {
+            sheep.api.ui.impl.NativeMenuInjector.init();
+        } catch (Throwable t) {
+            context.logger().error("Native menu injector failed to initialize", t);
+        }
+        try {
+            sheep.api.script.ScriptRuntime.loadAll(context);
+        } catch (Throwable t) {
+            context.logger().error("Script runtime failed to initialize", t);
+        }
         rt.events.fire(LoaderReadyEvent.INSTANCE);
     }
 
@@ -361,6 +371,70 @@ public final class SheepApiRuntime {
                         intArg(args, 2, -1), intArg(args, 3, -1)));
             }
         });
+        GameHooks.on(GameHooks.AI_UPDATE, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new AiUpdateEvent(arg(args, 0)));
+            }
+        });
+        GameHooks.onCancellable(GameHooks.AI_DECISION, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                AiDecisionEvent event = new AiDecisionEvent(intArg(args, 1, -1), stringArg(args, 0, ""), arg(args, 2));
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
+        GameHooks.on(GameHooks.BATTLE_CREATED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BattleCreatedEvent(arg(args, 0)));
+            }
+        });
+        GameHooks.on(GameHooks.BATTLE_UPDATE, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BattleUpdateEvent(arg(args, 0)));
+            }
+        });
+        GameHooks.onCancellable(GameHooks.PEACE_TREATY_ENFORCE_BEFORE, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                PeaceTreatyEvent event = new PeaceTreatyEvent(arg(args, 0),
+                        arg(args, 1) instanceof Boolean && (Boolean) arg(args, 1));
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
+        GameHooks.on(GameHooks.EVENT_TRIGGER, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) {
+                    Object rawEvent = arg(args, 0);
+                    String id = stringField(rawEvent, "id", "");
+                    rt.events.fire(new EventTriggerEvent(id, intArg(args, 2, -1), intArg(args, 1, 0) != 0, rawEvent));
+                }
+            }
+        });
+        GameHooks.onCancellable(GameHooks.EVENT_OUTCOME_BEFORE, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                Object option = arg(args, 0);
+                EventOutcomeEvent event = new EventOutcomeEvent(intArg(args, 1, -1),
+                        stringField(option, "name", ""), option);
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
+    }
+
+    private static String stringField(Object obj, String field, String fallback) {
+        if (obj == null) return fallback;
+        Object v = GameReflect.instanceField(obj, field);
+        return v == null ? fallback : String.valueOf(v);
     }
 
     private static int civIdOf(Object civ) {

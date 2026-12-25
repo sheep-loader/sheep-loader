@@ -48,7 +48,7 @@ public final class OverlayEngine {
 
     /** Directory-mod metadata directories; they are consumed by the loader instead of being overlaid. */
     private static final Set<String> MOD_METADATA_DIRS = Collections.unmodifiableSet(
-            new LinkedHashSet<String>(Arrays.asList("lib", "patches", "lang")));
+            new LinkedHashSet<String>(Arrays.asList("lib", "patches", "lang", "scripts")));
 
     private final SheepLog log;
     private final BaseFileSource baseFiles;
@@ -62,6 +62,7 @@ public final class OverlayEngine {
     private final Set<String> virtualDirs = new HashSet<String>();
 
     private final Map<String, ResolvedFile> resolvedCache = new ConcurrentHashMap<String, ResolvedFile>();
+    private final Set<String> diagnostics = Collections.synchronizedSet(new LinkedHashSet<String>());
     private final Object resolveLock = new Object();
 
     public static final class Source {
@@ -352,6 +353,9 @@ public final class OverlayEngine {
                     }
                     continue;
                 }
+                if (rel.startsWith("scripts/")) {
+                    continue;
+                }
                 if (rel.startsWith("lang/")) {
                     if (rel.endsWith(".properties")) {
                         try (InputStream in = zip.getInputStream(entry)) {
@@ -417,11 +421,13 @@ public final class OverlayEngine {
             target = FileUtil.normalizeRelative(target);
             if (target == null || !isAllowedFile(target)) {
                 log.error("Patch " + originDesc + " targets an unsupported path: " + obj.get("target"));
+                diagnostics.add("invalid patch " + originDesc + ": targets unsupported path " + obj.get("target"));
                 return;
             }
             List<Object> rawOps = Json.asArray(obj.get("ops"));
             if (rawOps == null) {
                 log.error("Patch " + originDesc + " has no 'ops' array");
+                diagnostics.add("invalid patch " + originDesc + ": missing ops array");
                 return;
             }
             List<PatchRule.Op> ops = new ArrayList<PatchRule.Op>();
@@ -429,12 +435,14 @@ public final class OverlayEngine {
                 Map<String, Object> raw = Json.asObject(rawOps.get(i));
                 if (raw == null) {
                     log.error("Patch " + originDesc + " operation #" + (i + 1) + " is not an object");
+                    diagnostics.add("invalid patch " + originDesc + ": operation #" + (i + 1) + " is not an object");
                     return;
                 }
                 String op = Json.asString(raw.get("op"), null);
                 String path = Json.asString(raw.get("path"), null);
                 if (op == null || path == null) {
                     log.error("Patch " + originDesc + " operation #" + (i + 1) + " needs 'op' and 'path'");
+                    diagnostics.add("invalid patch " + originDesc + ": operation #" + (i + 1) + " needs op and path");
                     return;
                 }
                 JsonPatchEngine.parsePath(path); // validate syntax before registering the patch
@@ -451,6 +459,7 @@ public final class OverlayEngine {
             log.info("Registered patch from " + source.modId + ": " + originDesc + " -> " + target + " (" + ops.size() + " op(s))");
         } catch (Exception e) {
             log.error("Invalid patch " + originDesc + ": " + e.getMessage());
+            diagnostics.add("invalid patch " + originDesc + ": " + e.getMessage());
         }
     }
 
@@ -555,6 +564,13 @@ public final class OverlayEngine {
 
     public Set<String> patchTargets() {
         return new java.util.TreeSet<String>(patchesByTarget.keySet());
+    }
+
+    /** Non-fatal/error diagnostics collected while indexing and resolving overlays (mod/package + target). */
+    public List<String> diagnostics() {
+        synchronized (diagnostics) {
+            return new ArrayList<String>(diagnostics);
+        }
     }
 
     public Set<String> languageTargets() {
@@ -824,6 +840,7 @@ public final class OverlayEngine {
             PatchRule rule = event.patch.rule;
             if (current == null) {
                 log.error("Patch " + rule.source + " from " + rule.modId + " skipped: no base or full-file content for " + rel);
+                diagnostics.add("patch " + rule.source + " from " + rule.modId + " skipped: no base content for " + rel);
                 continue;
             }
             try {
@@ -834,6 +851,7 @@ public final class OverlayEngine {
                 log.debug("Applied patch " + rule.source + " from " + rule.modId + " to " + rel);
             } catch (Exception e) {
                 log.error("Patch " + rule.source + " from " + rule.modId + " failed on " + rel + " (previous content kept): " + e.getMessage());
+                diagnostics.add("patch " + rule.source + " from " + rule.modId + " failed on " + rel + ": " + e.getMessage());
             }
         }
 

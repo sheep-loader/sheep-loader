@@ -382,6 +382,41 @@ class GameContractTest {
                 c.field(det, f, null);
             }
 
+            // 0.8.5 AI / battle / peace treaty / event trigger & outcome
+            String ai = "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager";
+            c.method(ai, "updateAll", "()V");
+            for (String m : new String[]{"update_BuildInvest", "update_RecruitArmy", "update_RecruitGenerals",
+                    "update_CoresReligion", "update_MoveUnits", "update_ReorganizeArmiesAtPeace"}) {
+                c.method(ai, m, "(I)V");
+            }
+            String bmgr = "aoc/kingdoms/lukasz/map/battles/BattleManager";
+            c.method(bmgr, "addBattle", "(Laoc/kingdoms/lukasz/map/battles/Battle;)V");
+            String battle = "aoc/kingdoms/lukasz/map/battles/Battle";
+            c.method(battle, "updateBattle", "()V");
+            for (String f : new String[]{"key", "provinceID", "roundID", "battleWidth", "iMaxBattleWidth",
+                    "attackingArmy", "defendingArmy"}) c.field(battle, f, null);
+            String treaty = "aoc/kingdoms/lukasz/map/PeaceTreaty";
+            c.method(treaty, "enforceDemands", "(Z)Z");
+            for (String f : new String[]{"warKey", "iCivID", "iCivID2", "fScore", "fScoreTotal",
+                    "fAggressiveExpansion", "lProvinces", "demandGold", "demandWarReparations",
+                    "demandVassalization", "demandGovernmentChange", "demandReligionConversion",
+                    "demandMilitaryAccess", "demandHumiliate", "demandReturnProvinces"}) {
+                c.field(treaty, f, null);
+            }
+            String evClass = "aoc/kingdoms/lukasz/events/Event";
+            c.method(evClass, "runTriggers", "(I)Z");
+            c.field(evClass, "id", "Ljava/lang/String;");
+            String eo = "aoc/kingdoms/lukasz/events/EventOption";
+            c.method(eo, "executeOutcome", "(I)V");
+            c.field(eo, "name", "Ljava/lang/String;");
+            // Native button injection contracts
+            String btn = "aoc/kingdoms/lukasz/menu_element/button/Button";
+            c.ctor(btn, "(Ljava/lang/String;IIIIIIZ)V");
+            c.method(btn, "actionElement", "()V", true);
+            c.field("aoc/kingdoms/lukasz/jakowski/CFG", "FONT_BOLD", null);
+            c.field("aoc/kingdoms/lukasz/jakowski/CFG", "BUTTON_HEIGHT", null);
+            c.exists("aoc/kingdoms/lukasz/menu_element/MenuElement", "MenuElement");
+
             // Localization bridge
             c.field("aoc/kingdoms/lukasz/jakowski/LanguageManager", "bundle", "Lcom/badlogic/gdx/utils/I18NBundle;");
             c.field("aoc/kingdoms/lukasz/jakowski/setting/SettingsManager", "LANGUAGE_TAG", "Ljava/lang/String;");

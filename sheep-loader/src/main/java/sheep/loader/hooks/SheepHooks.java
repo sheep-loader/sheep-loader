@@ -160,7 +160,7 @@ public final class SheepHooks {
     }
 
     // ------------------------------------------------------------------
-    // Extended core hooks (0.8.0): forwarded to GameHooks.
+    // Extended core hooks (0.8.5): forwarded to GameHooks.
     // Every method catches Throwable so a misbehaving listener can never
     // break the game's own call path.
     // ------------------------------------------------------------------
@@ -502,6 +502,42 @@ public final class SheepHooks {
         } catch (Throwable ignored) {
         }
         return -1;
+    }
+
+    /** Injected at AI_Manager.updateAll() entry. */
+    public static void onAiUpdate(Object aiManager) {
+        GameHooks.fire(GameHooks.AI_UPDATE, aiManager);
+    }
+
+    /** Injected at AI_Manager.update_* per-civ entry; true cancels that AI decision step. */
+    public static boolean onAiDecisionBefore(String decision, Object aiManager, int civId) {
+        return GameHooks.fireCancellable(GameHooks.AI_DECISION, decision,
+                Integer.valueOf(civId), aiManager);
+    }
+
+    /** Injected at BattleManager.addBattle(Battle) entry. */
+    public static void onBattleCreated(Object battle) {
+        GameHooks.fire(GameHooks.BATTLE_CREATED, battle);
+    }
+
+    /** Injected at Battle.updateBattle() entry (called each battle update tick). */
+    public static void onBattleUpdate(Object battle) {
+        GameHooks.fire(GameHooks.BATTLE_UPDATE, battle);
+    }
+
+    /** Injected at PeaceTreaty.enforceDemands(boolean) entry; true cancels enforcement. */
+    public static boolean onPeaceTreatyEnforceBefore(Object treaty, boolean flag) {
+        return GameHooks.fireCancellable(GameHooks.PEACE_TREATY_ENFORCE_BEFORE, treaty, Boolean.valueOf(flag));
+    }
+
+    /** Injected at Event.runTriggers(int) return; result is 0/1. */
+    public static void onEventTriggerResult(int result, Object event, int civId) {
+        GameHooks.fire(GameHooks.EVENT_TRIGGER, event, Integer.valueOf(result), Integer.valueOf(civId));
+    }
+
+    /** Injected at EventOption.executeOutcome(int) entry; true cancels outcome execution. */
+    public static boolean onEventOutcomeBefore(Object option, int civId) {
+        return GameHooks.fireCancellable(GameHooks.EVENT_OUTCOME_BEFORE, option, Integer.valueOf(civId));
     }
 
     private static Object[] menuElementInfo(Object menu, int index) {

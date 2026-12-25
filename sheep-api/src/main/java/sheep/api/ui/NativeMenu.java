@@ -1,5 +1,8 @@
 package sheep.api.ui;
 
+import sheep.api.core.SheepApiRuntime;
+import sheep.api.ui.impl.NativeMenuButtonRegistry;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -62,6 +65,23 @@ public final class NativeMenu {
         return this;
     }
 
+    /**
+     * Creates and appends a native game Button bound to {@code onClick}.
+     * Coordinates/size use the game's native menu pixel space. Main thread only;
+     * for modifying the native menu while it may be iterating, prefer
+     * {@link NativeUi#addButton} or {@link NativeUi#enqueue}.
+     */
+    public NativeElement addButton(String text, int x, int y, int width, int height, Runnable onClick) {
+        SheepApiRuntime rt = SheepApiRuntime.get();
+        if (rt != null && !rt.context().isMainThread()) {
+            throw new IllegalStateException("NativeMenu.addButton must be called on the main thread");
+        }
+        NativeMenuButtonRegistry.Handle handle = NativeMenuButtonRegistry.create(text, x, y, width, height, onClick);
+        rawList().add(handle.raw);
+        updateSizeField();
+        return NativeElement.wrap(handle.raw);
+    }
+
     /** Appends an element (must be a native MenuElement or compatible object). Main thread only. */
     public NativeMenu add(Object rawElement) {
         List<Object> list = rawList();
@@ -77,11 +97,17 @@ public final class NativeMenu {
             throw new IndexOutOfBoundsException("element " + index + " (size " + list.size() + ")");
         }
         Object removed = list.remove(index);
+        long cid = NativeMenuButtonRegistry.callbackIdOf(removed);
+        if (cid >= 0) NativeMenuButtonRegistry.unregister(cid);
         updateSizeField();
         return new NativeElement(removed);
     }
 
     public NativeMenu clear() {
+        for (Object raw : rawList()) {
+            long cid = NativeMenuButtonRegistry.callbackIdOf(raw);
+            if (cid >= 0) NativeMenuButtonRegistry.unregister(cid);
+        }
         rawList().clear();
         updateSizeField();
         return this;

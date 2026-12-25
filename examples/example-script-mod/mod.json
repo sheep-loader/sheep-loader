@@ -1,0 +1,12 @@
+{
+  "schema": 2,
+  "id": "sheep.example.script",
+  "name": "Sheep Example Script Mod",
+  "version": "1.0.0",
+  "loaderApi": "^0.8.5",
+  "game": ["aoh3-win32-*"],
+  "dependencies": {
+    "sheep.api": "^0.8.5"
+  },
+  "scripts": ["main.js"]
+}

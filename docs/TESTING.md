@@ -36,6 +36,13 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 - [ ] 升级安装覆盖旧版后，旧 `config.json` 与用户 mod 保留；`sheep-mod/` 中没有被自动加入的示例测试 mod。
 - [ ] 卸载：`uninstall.bat/.sh`（不带 `--purge`）只删除 `.sheep`，保留 mod 和配置；`--purge` 删除整个 `sheep-mod/`。
 
+## 2.5 0.8.5 新增能力预检（静态/主机侧）
+
+- [ ] 三个构建的 `HookTransformerTest` / `AdapterGeneratorTest` 通过：22 个目标类 / 67 条 Hook。
+- [ ] `preflight` 对无效 JSON 补丁输出 `[problem] invalid patch ...`；构造两个 mod 覆盖同一目标输出 `[conflict]`；`scripts/` 目录不出现在 overlay targets。
+- [ ] 从源码 `examples/example-script-mod/` 复制脚本 mod 到 `sheep-mod/`（或自写），用 `check-mod` 通过；启动日志出现 `Loaded script mod script <mod>:main.js`；原生按钮/脚本事件在实机按 3.2 项验证。
+- [ ] 原生按钮注入：使用测试 mod 在 `MAIN_MENU` 注册 `NativeUi.addButton`，实机确认按钮出现并可点击；关闭后按钮从当前菜单移除。
+
 ## 3. PC 实机 smoke test（每个构建）
 
 启动前清空或备份旧 `latest.log` 便于检查。
@@ -57,7 +64,9 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 - [ ] `RecruitEvent.cancel()`、`ArmyMoveEvent.cancel()` 同理。
 - [ ] `ProvinceOwnerChangeEvent.cancel()` 阻止 `setProvinceOwner`；不取消时省份归属变化且原版行为正常。
 - [ ] `NativeElementClickEvent.cancel()` 阻止原版按钮逻辑；`NativeElementRightClickEvent` 可拦截右键；悬停事件只在元素变化时触发，不刷屏。
-- [ ] 新通知事件抽测：`BattleStartedEvent`/`BattleEndedEvent`、`SiegeStatusEvent`/`SiegeProgressEvent`、`TechnologyResearchedEvent`、`LoanTakenEvent`/`LoanRepaidEvent`、`LawAdoptedEvent`、`EventDecisionEvent`、`ProvinceControllerChangedEvent`（各至少触发 1 次，参数合理）。
+- [ ] 新通知事件抽测：`BattleStartedEvent`/`BattleEndedEvent`、`BattleCreatedEvent`/`BattleUpdateEvent`、`SiegeStatusEvent`/`SiegeProgressEvent`、`TechnologyResearchedEvent`、`LoanTakenEvent`/`LoanRepaidEvent`、`LawAdoptedEvent`、`EventDecisionEvent`、`EventTriggerEvent`、`AiUpdateEvent`、`ProvinceControllerChangedEvent`（各至少触发 1 次，参数合理）。
+- [ ] `AiDecisionEvent.cancel()` 跳过对应 AI 决策步骤（按需测试一项）；`PeaceTreatyEvent.cancel()` 阻止 `enforceDemands`；`EventOutcomeEvent.cancel()` 跳过事件选项结果执行。
+- [ ] 脚本 mod：`Sheep.on(...)`/`onCancellable` 事件、`Sheep.actions()`、`Sheep.ui().toast()`、`Sheep.config()`、`Sheep.scheduleSeconds` 正常；脚本抛异常仅禁用该脚本并写日志，不影响其他 mod。
 - [ ] `TurnEndEvent`/`TurnStartEvent` 游戏线程触发；在监听器里用 `Dispatch.MAIN_THREAD` 或 `scheduler().submit` 修改 UI 不崩溃。
 
 ### 3.3 Actions 与数据访问

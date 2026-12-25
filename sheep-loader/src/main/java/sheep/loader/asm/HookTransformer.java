@@ -45,6 +45,12 @@ public final class HookTransformer implements ClassFileTransformer {
     private static final String PROVINCE_DATA4 = "aoc/kingdoms/lukasz/map/province/data/ProvinceData4";
     private static final String LAWS_MANAGER = "aoc/kingdoms/lukasz/map/LawsManager";
     private static final String EVENTS_MANAGER = "aoc/kingdoms/lukasz/events/EventsManager";
+    private static final String AI_MANAGER = "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager";
+    private static final String BATTLE_MANAGER = "aoc/kingdoms/lukasz/map/battles/BattleManager";
+    private static final String BATTLE = "aoc/kingdoms/lukasz/map/battles/Battle";
+    private static final String PEACE_TREATY = "aoc/kingdoms/lukasz/map/PeaceTreaty";
+    private static final String EVENT = "aoc/kingdoms/lukasz/events/Event";
+    private static final String EVENT_OPTION = "aoc/kingdoms/lukasz/events/EventOption";
     private static final String STEAM_MANAGER = "aoc/kingdoms/lukasz/jakowski/Steam/SteamManager";
     private static final String STEAM_USER_STATS = "com/codedisaster/steamworks/SteamUserStats";
     private static final String VIEW_DESC = "(Laoc/kingdoms/lukasz/menu/View;)V";
@@ -53,7 +59,8 @@ public final class HookTransformer implements ClassFileTransformer {
             AA_GAME, FILE_MANAGER, GAME_CALENDAR, GAME_THREAD,
             SAVE_GAME_MANAGER, MENU_LOAD_SAVED_GAME, MENU_MANAGER, MENU,
             DIPLOMACY_MANAGER, PROVINCE, CIVILIZATION, NEW_GAME, MAP_SCENARIOS,
-            PROVINCE_DATA4, LAWS_MANAGER, EVENTS_MANAGER));
+            PROVINCE_DATA4, LAWS_MANAGER, EVENTS_MANAGER,
+            AI_MANAGER, BATTLE_MANAGER, BATTLE, PEACE_TREATY, EVENT, EVENT_OPTION));
 
     private final SheepRuntime runtime;
 
@@ -174,6 +181,24 @@ public final class HookTransformer implements ClassFileTransformer {
             if (EVENTS_MANAGER.equals(owner)) {
                 return hookEventsManager(mv, access, name, descriptor);
             }
+            if (AI_MANAGER.equals(owner)) {
+                return hookAiManager(mv, access, name, descriptor);
+            }
+            if (BATTLE_MANAGER.equals(owner)) {
+                return hookBattleManager(mv, access, name, descriptor);
+            }
+            if (BATTLE.equals(owner)) {
+                return hookBattle(mv, access, name, descriptor);
+            }
+            if (PEACE_TREATY.equals(owner)) {
+                return hookPeaceTreaty(mv, access, name, descriptor);
+            }
+            if (EVENT.equals(owner)) {
+                return hookEvent(mv, access, name, descriptor);
+            }
+            if (EVENT_OPTION.equals(owner)) {
+                return hookEventOption(mv, access, name, descriptor);
+            }
             return mv;
         }
 
@@ -192,15 +217,25 @@ public final class HookTransformer implements ClassFileTransformer {
          * arguments and returns true to cancel. A cancelled boolean method
          * returns false; a cancelled void method returns immediately.
          */
+        private MethodVisitor cancellableGuard(MethodVisitor mv, int access, String owner,
+                                               String descriptor, String handler,
+                                               String handlerDesc, boolean booleanReturn) {
+            return cancellableGuard(mv, access, owner, descriptor, handler, handlerDesc, booleanReturn, null);
+        }
+
         private MethodVisitor cancellableGuard(MethodVisitor mv, int access, final String owner,
                                                String descriptor, final String handler,
-                                               final String handlerDesc, final boolean booleanReturn) {
+                                               final String handlerDesc, final boolean booleanReturn,
+                                               final String tag) {
             final boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
             final Object[] locals = frameLocals(owner, isStatic, descriptor);
             return new MethodVisitor(Opcodes.ASM9, mv) {
                 @Override
                 public void visitCode() {
                     super.visitCode();
+                    if (tag != null) {
+                        visitLdcInsn(tag);
+                    }
                     if (!isStatic) {
                         visitVarInsn(Opcodes.ALOAD, 0);
                     }
@@ -807,6 +842,104 @@ public final class HookTransformer implements ClassFileTransformer {
                         visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onEventDecision", "(IIII)V", false);
                     }
                 };
+            }
+            return mv;
+        }
+
+        private static final String[][] AI_DECISIONS = {
+                {"update_BuildInvest", "build_invest"},
+                {"update_RecruitArmy", "recruit_army"},
+                {"update_RecruitGenerals", "recruit_generals"},
+                {"update_CoresReligion", "cores_religion"},
+                {"update_MoveUnits", "move_units"},
+                {"update_ReorganizeArmiesAtPeace", "reorganize_peace"},
+        };
+
+        private MethodVisitor hookAiManager(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("updateAll".equals(name) && "()V".equals(descriptor)) {
+                addHook(name, descriptor, "onAiUpdate");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadThis();
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onAiUpdate", "(Ljava/lang/Object;)V", false);
+                    }
+                };
+            }
+            if ("(I)V".equals(descriptor)) {
+                for (String[] d : AI_DECISIONS) {
+                    if (d[0].equals(name)) {
+                        addHook(name, descriptor, "onAiDecisionBefore");
+                        return cancellableGuard(mv, access, AI_MANAGER, descriptor,
+                                "onAiDecisionBefore", "(Ljava/lang/String;Ljava/lang/Object;I)Z", false, d[1]);
+                    }
+                }
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookBattleManager(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("addBattle".equals(name)
+                    && "(Laoc/kingdoms/lukasz/map/battles/Battle;)V".equals(descriptor)) {
+                addHook(name, descriptor, "onBattleCreated");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadArg(0);
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onBattleCreated", "(Ljava/lang/Object;)V", false);
+                    }
+                };
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookBattle(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("updateBattle".equals(name) && "()V".equals(descriptor)) {
+                addHook(name, descriptor, "onBattleUpdate");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadThis();
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onBattleUpdate", "(Ljava/lang/Object;)V", false);
+                    }
+                };
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookPeaceTreaty(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("enforceDemands".equals(name) && "(Z)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onPeaceTreatyEnforceBefore");
+                return cancellableGuard(mv, access, PEACE_TREATY, descriptor,
+                        "onPeaceTreatyEnforceBefore", "(Ljava/lang/Object;Z)Z", true);
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookEvent(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("runTriggers".equals(name) && "(I)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onEventTriggerResult");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.IRETURN) {
+                            dup();
+                            loadThis();
+                            loadArg(0);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onEventTriggerResult",
+                                    "(ILjava/lang/Object;I)V", false);
+                        }
+                    }
+                };
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookEventOption(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("executeOutcome".equals(name) && "(I)V".equals(descriptor)) {
+                addHook(name, descriptor, "onEventOutcomeBefore");
+                return cancellableGuard(mv, access, EVENT_OPTION, descriptor,
+                        "onEventOutcomeBefore", "(Ljava/lang/Object;I)Z", false);
             }
             return mv;
         }

@@ -43,7 +43,13 @@ public final class AdapterGenerator {
             "aoc/kingdoms/lukasz/menus/NewGame/NewGame",
             "aoc/kingdoms/lukasz/map/province/data/ProvinceData4",
             "aoc/kingdoms/lukasz/map/LawsManager",
-            "aoc/kingdoms/lukasz/events/EventsManager"
+            "aoc/kingdoms/lukasz/events/EventsManager",
+            "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+            "aoc/kingdoms/lukasz/map/battles/BattleManager",
+            "aoc/kingdoms/lukasz/map/battles/Battle",
+            "aoc/kingdoms/lukasz/map/PeaceTreaty",
+            "aoc/kingdoms/lukasz/events/Event",
+            "aoc/kingdoms/lukasz/events/EventOption"
     };
 
     private static final class HookSpec {
@@ -82,6 +88,12 @@ public final class AdapterGenerator {
     private static final String PROVINCE_DATA4 = TARGET_CLASSES[13];
     private static final String LAWS_MANAGER = TARGET_CLASSES[14];
     private static final String EVENTS_MANAGER = TARGET_CLASSES[15];
+    private static final String AI_MANAGER = TARGET_CLASSES[16];
+    private static final String BATTLE_MANAGER = TARGET_CLASSES[17];
+    private static final String BATTLE = TARGET_CLASSES[18];
+    private static final String PEACE_TREATY = TARGET_CLASSES[19];
+    private static final String EVENT = TARGET_CLASSES[20];
+    private static final String EVENT_OPTION = TARGET_CLASSES[21];
 
     private static final String VIEW_DESC = "(Laoc/kingdoms/lukasz/menu/View;)V";
 
@@ -121,7 +133,7 @@ public final class AdapterGenerator {
             new HookSpec("event.building", PROVINCE, "addNewBuilding", "(Laoc/kingdoms/lukasz/map/province/ProvinceConstructedBuilding;)V", "ENTRY", "onBuildingCompleted", false),
             new HookSpec("event.recruit", CIV, "recruitArmy", "(Laoc/kingdoms/lukasz/map/army/ArmyRecruit;)Z", "RETURN", "onRecruitQueuedResult", false),
             new HookSpec("event.army", CIV, "newMove", "(IILjava/lang/String;IZ)Z", "RETURN", "onArmyMoveOrderedResult", false),
-            // 0.8.0 before/cancellable hooks and additional notifications
+            // 0.8.5 before/cancellable hooks and additional notifications
             new HookSpec("event.war.before", DIPLOMACY, "declareWar", "(IIZLjava/util/List;Z)Z", "ENTRY", "onDeclareWarBefore", false),
             new HookSpec("event.building.queue.before", PROVINCE, "addBuildingConstruction", "(II)Z", "ENTRY", "onBuildingQueueBefore", false),
             new HookSpec("event.building.canceled", PROVINCE, "cancelBuildingConstruction", "(III)Z", "RETURN", "onBuildingCanceledResult", false),
@@ -141,7 +153,19 @@ public final class AdapterGenerator {
             new HookSpec("event.siege.status", PROVINCE_DATA4, "setIsUnderSiege_Just", "(Z)V", "ENTRY", "onSiegeStatus", false),
             new HookSpec("event.siege.progress", PROVINCE_DATA4, "setSiegeProgress", "(F)V", "RETURN", "onSiegeProgress", false),
             new HookSpec("event.law.adopted", LAWS_MANAGER, "adoptReform", "(III)Z", "RETURN", "onLawAdoptedResult", false),
-            new HookSpec("event.event.decision", EVENTS_MANAGER, "takeEventDecision", "(IIII)V", "ENTRY", "onEventDecision", false)
+            new HookSpec("event.event.decision", EVENTS_MANAGER, "takeEventDecision", "(IIII)V", "ENTRY", "onEventDecision", false),
+            new HookSpec("event.ai.update", AI_MANAGER, "updateAll", "()V", "ENTRY", "onAiUpdate", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_BuildInvest", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_RecruitArmy", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_RecruitGenerals", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_CoresReligion", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_MoveUnits", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_ReorganizeArmiesAtPeace", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.battle.created", BATTLE_MANAGER, "addBattle", "(Laoc/kingdoms/lukasz/map/battles/Battle;)V", "ENTRY", "onBattleCreated", false),
+            new HookSpec("event.battle.update", BATTLE, "updateBattle", "()V", "ENTRY", "onBattleUpdate", false),
+            new HookSpec("event.peace.treaty.before", PEACE_TREATY, "enforceDemands", "(Z)Z", "ENTRY", "onPeaceTreatyEnforceBefore", false),
+            new HookSpec("event.event.trigger", EVENT, "runTriggers", "(I)Z", "RETURN", "onEventTriggerResult", false),
+            new HookSpec("event.event.outcome.before", EVENT_OPTION, "executeOutcome", "(I)V", "ENTRY", "onEventOutcomeBefore", false)
     );
 
     public static final class Result {

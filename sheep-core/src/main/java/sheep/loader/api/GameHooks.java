@@ -32,7 +32,7 @@ public final class GameHooks {
     public static final String SCENARIO_LOADED = "scenario.loaded";
     public static final String NEW_GAME_STARTED = "newgame.started";
     public static final String SAVE_LOADED = "save.loaded";
-    // 0.8.0: before/cancellable hooks and additional gameplay notifications
+    // 0.8.5: before/cancellable hooks and additional gameplay notifications
     public static final String WAR_DECLARE_BEFORE = "war.declare.before";
     public static final String BUILDING_QUEUE_BEFORE = "building.queue.before";
     public static final String BUILDING_CANCELED = "building.canceled";
@@ -53,6 +53,14 @@ public final class GameHooks {
     public static final String SIEGE_PROGRESS = "siege.progress";
     public static final String LAW_ADOPTED = "law.adopted";
     public static final String EVENT_DECISION = "event.decision";
+    // 0.8.5: AI decisions, battle internals, peace treaty, event trigger/outcome
+    public static final String AI_UPDATE = "ai.update";
+    public static final String AI_DECISION = "ai.decision";
+    public static final String BATTLE_CREATED = "battle.created";
+    public static final String BATTLE_UPDATE = "battle.update";
+    public static final String PEACE_TREATY_ENFORCE_BEFORE = "peace.treaty.enforce.before";
+    public static final String EVENT_TRIGGER = "event.trigger";
+    public static final String EVENT_OUTCOME_BEFORE = "event.outcome.before";
 
     private static final Map<String, CopyOnWriteArrayList<Listener>> LISTENERS =
             new ConcurrentHashMap<String, CopyOnWriteArrayList<Listener>>();

@@ -146,7 +146,7 @@ public final class UiRuntime {
         InputProcessor previousInput;
         InputMultiplexer installedMultiplexer;
 
-        // 0.8.0: key bindings, main-menu toolbar, mod settings, dialogs
+        // 0.8.5: key bindings, main-menu toolbar, mod settings, dialogs
         static final String TOOLBAR_OVERLAY_ID = "sheep.ui.main_menu_toolbar";
         static final String SETTINGS_HUB_ID = "sheep.ui.settings.hub";
         static final String SETTINGS_PAGE_ID = "sheep.ui.settings.page";
@@ -159,7 +159,7 @@ public final class UiRuntime {
         boolean toolbarRebuilding;
 
         // ------------------------------------------------------------------
-        // Key bindings / main-menu toolbar / mod settings (0.8.0)
+        // Key bindings / main-menu toolbar / mod settings (0.8.5)
         // ------------------------------------------------------------------
 
         private static final class KeyBindingEntry {
@@ -465,7 +465,7 @@ public final class UiRuntime {
         }
 
         // ------------------------------------------------------------------
-        // Built-in in-game mod manager (0.8.0)
+        // Built-in in-game mod manager (0.8.5)
         // ------------------------------------------------------------------
 
         @Override

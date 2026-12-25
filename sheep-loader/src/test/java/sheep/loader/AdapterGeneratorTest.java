@@ -37,8 +37,8 @@ class AdapterGeneratorTest {
             Adapter adapter = Adapter.fromJson(r.json);
             assertEquals(r.adapterId, adapter.adapterId);
             assertTrue(adapter.loaderApi.equals(Adapter.API_VERSION), adapter.loaderApi);
-            assertEquals(16, adapter.classHashes.size());
-            assertTrue(adapter.hooks.size() >= 55, "hooks=" + adapter.hooks.size());
+            assertEquals(22, adapter.classHashes.size());
+            assertTrue(adapter.hooks.size() >= 67, "hooks=" + adapter.hooks.size());
             assertTrue(adapter.requiredHookIds().contains("core.files"));
             assertTrue(r.missingOptional.isEmpty(), "unexpected missing optional hooks: " + r.missingOptional);
 

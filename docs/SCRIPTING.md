@@ -1,0 +1,107 @@
+# Sheep 脚本 Mod（JavaScript，0.8.5）
+
+不想写 Java 也可以做代码 mod：脚本 mod 是普通的数据 mod（文件夹或 `.jar`），在 `mod.json` 中用 `scripts` 声明一个或多个 JS 文件，通过游戏自带 JRE 8 中的 Nashorn 引擎运行，无需编译。
+
+> 安全模型：脚本与 Java mod 一样是受信任代码（Nashorn 可完全访问 Java 类）。请只安装可信来源的脚本 mod。
+
+## 1. 目录与 mod.json
+
+源码示例见 `examples/example-script-mod/`（仅源码仓库，发布包不包含示例 mod）。
+
+```text
+my-script-mod/
+├─ mod.json
+└─ scripts/
+   └─ main.js
+```
+
+```json
+{
+  "schema": 2,
+  "id": "example.my_script",
+  "name": "My Script Mod",
+  "version": "1.0.0",
+  "loaderApi": "^0.8.5",
+  "game": ["aoh3-win32-*"],
+  "dependencies": { "sheep.api": "^0.8.5" },
+  "scripts": ["main.js"]
+}
+```
+
+- `scripts` 可以是字符串数组或单个字符串（也兼容 `"script"`）；路径相对 mod 根目录，不能包含 `..` 或绝对路径。
+- `scripts/` 目录只用于脚本运行时，**不会成为游戏覆盖层目标**（与 `lib/`、`patches/`、`lang/` 相同）。
+- 脚本按 mod 加载顺序依次执行，每个脚本使用独立 `ScriptEngine` 与独立 `Sheep` 门面。
+- 脚本在 `sheep.api` 初始化时加载（**早于** `LoaderReadyEvent`），可监听 `loaderReady` / `gameReady` / 所有类型化事件。
+- 某个脚本加载或监听器抛异常时，错误会写入加载器日志（前缀 `[script:<modId>:<file>]`），该脚本被禁用，不会导致游戏崩溃。
+- 如果运行环境没有 JavaScript 引擎（非 JRE 8 且无 Nashorn），脚本 mod 会被跳过并在日志中给出警告，普通 mod 不受影响。
+
+## 2. 内置 `Sheep` 门面
+
+| 方法 | 说明 |
+|---|---|
+| `Sheep.log(msg)` / `warn(msg)` / `error(msg)` | 带脚本前缀写加载器日志 |
+| `Sheep.modId()` / `scriptId()` | 当前 mod id / 脚本路径 |
+| `Sheep.on(eventName, fn)` | 订阅类型化事件；返回可 `.close()` 的 `Subscription`；`eventName` 不区分大小写 |
+| `Sheep.onHook(hook, fn)` | 订阅原始核心 Hook，`fn(args)` |
+| `Sheep.onCancellableHook(hook, fn)` | 订阅可取消 Hook，`fn(args)` 返回 `true` 表示取消动作 |
+| `Sheep.scheduleFrames(frames, fn)` | 主线程延迟帧任务，返回可 `.cancel()` 句柄 |
+| `Sheep.scheduleSeconds(seconds, fn)` | 按渲染时间延迟任务 |
+| `Sheep.repeatFrames(initial, interval, fn)` / `repeatSeconds(...)` | 重复任务 |
+| `Sheep.config("config.json")` | 当前脚本 mod 的独立配置文件（`sheep-mod/.sheep/config/<modId>/`），返回 `ModConfig`（`getInt/getString/getBoolean/set/save/trySave`） |
+| `Sheep.actions()` | `Actions`（所有方法返回 `ActionResult`，如 `Sheep.actions().addGold(civId, 100).ok()`） |
+| `Sheep.content()` | `ContentLookup`（类型化内容查询） |
+| `Sheep.ui()` | UI API（`toast`、`addOverlay`、`openModManager`、`keybindings`、`menuButtons`、`settings` 等） |
+| `Sheep.calendar()` / `Sheep.game()` | 日历 / 游戏状态 |
+| `Sheep.playerCivilization()` / `civilizations()` / `civilization(id)` / `provinces()` / `province(id)` / `armies()` / `diplomacy(id)` / `economy(id)` | 世界访问 |
+| `Sheep.hooks()` / `Sheep.events()` / `Sheep.resources()` | 底层 API |
+| `Sheep.eventNames()` | 返回所有支持的事件名数组 |
+
+绑定变量还有 `modId` 和 `scriptId`。需要未包装的 Java API 时可用 Nashorn 的 `Java.type('sheep.api.SheepApi')`。
+
+## 3. 支持的事件名
+
+`loaderReady`、`gameReady`、`frame`、`shutdown`、`dateChanged`、`monthChanged`、`yearChanged`、`turnStart`、`turnEnd`、`economyIncome`、`saveGame`、`loadGame`、`menuOpen`、`menuClose`、`screenOpen`、`screenClose`、`nativeScreenChanged`、`nativeClick`、`nativeRightClick`、`nativeHover`、`warDeclare`、`warDeclared`、`peaceMade`、`diplomacyAction`、`buildingQueue`、`buildingQueued`、`buildingCompleted`、`buildingCanceled`、`buildingDestroyed`、`recruit`、`recruitQueued`、`armyMove`、`armyMoveOrdered`、`provinceOwnerChange`、`provinceControllerChanged`、`technologyResearched`、`researchChanged`、`loanTaken`、`loanRepaid`、`battleStarted`、`battleEnded`、`battleCreated`、`battleUpdate`、`siegeStatus`、`siegeProgress`、`lawAdopted`、`eventDecision`、`eventTrigger`、`eventOutcome`、`aiUpdate`、`aiDecision`、`peaceTreaty`、`scenarioLoaded`、`newGameStarted`、`saveLoaded`、`gameHook`。
+
+可取消事件（`warDeclare`、`buildingQueue`、`recruit`、`armyMove`、`provinceOwnerChange`、`nativeClick`、`nativeRightClick`、`aiDecision`、`peaceTreaty`、`eventOutcome`）在回调里调用 `e.cancel()` 即阻止对应游戏动作。
+
+## 4. 示例
+
+```javascript
+// 取消玩家向 ZZZ 宣战
+Sheep.on("warDeclare", function (e) {
+    var player = Sheep.playerCivilization();
+    if (player !== null && e.attackerCivId() === player.id()) {
+        var target = Sheep.civilization(e.defenderCivId());
+        if (target !== null && target.tag() === "ZZZ") e.cancel();
+    }
+});
+
+// 每回合给玩家提示
+Sheep.on("turnStart", function (e) {
+    Sheep.ui().toast("Turn " + e.turn() + " year " + e.year());
+});
+
+// 启动 3 秒后执行一次
+Sheep.scheduleSeconds(3, function () {
+    var civ = Sheep.playerCivilization();
+    if (civ !== null) Sheep.actions().addGold(civ.id(), 100);
+});
+
+// 读取/保存独立配置
+var cfg = Sheep.config("config.json");
+if (!cfg.getBoolean("greeted", false)) {
+    cfg.set("greeted", true).save();
+    Sheep.log("first run");
+}
+
+// 监听 AI 决策并阻止某文明的扩军步骤
+Sheep.on("aiDecision", function (e) {
+    if (e.civId() === 5 && e.decision() === "recruit_army") e.cancel();
+});
+```
+
+## 5. 调试
+
+- 启动后日志（`sheep-mod/.sheep/logs/latest.log`）出现 `Loaded script mod script <modId>:<file>` 表示脚本加载成功；可在游戏内 Mod Manager（F10）查看日志尾部。
+- 发布前建议先用 `sheep-installer.jar check-mod <script-mod>` 验证 `mod.json` 与依赖。
+- 脚本源码当前无独立压缩/混淆要求；更新脚本后重启游戏即可。

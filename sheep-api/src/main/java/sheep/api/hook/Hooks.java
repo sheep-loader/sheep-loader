@@ -120,4 +120,11 @@ public final class Hooks {
     public static final String SIEGE_PROGRESS = GameHooks.SIEGE_PROGRESS;
     public static final String LAW_ADOPTED = GameHooks.LAW_ADOPTED;
     public static final String EVENT_DECISION = GameHooks.EVENT_DECISION;
+    public static final String AI_UPDATE = GameHooks.AI_UPDATE;
+    public static final String AI_DECISION = GameHooks.AI_DECISION;
+    public static final String BATTLE_CREATED = GameHooks.BATTLE_CREATED;
+    public static final String BATTLE_UPDATE = GameHooks.BATTLE_UPDATE;
+    public static final String PEACE_TREATY_ENFORCE_BEFORE = GameHooks.PEACE_TREATY_ENFORCE_BEFORE;
+    public static final String EVENT_TRIGGER = GameHooks.EVENT_TRIGGER;
+    public static final String EVENT_OUTCOME_BEFORE = GameHooks.EVENT_OUTCOME_BEFORE;
 }

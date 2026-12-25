@@ -1,6 +1,7 @@
 package sheep.api.ui;
 
 import sheep.api.ui.impl.NativeBridge;
+import sheep.api.ui.impl.NativeMenuInjector;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -9,6 +10,30 @@ import java.util.List;
 /** Access to native game UI menus and elements. All methods are main-thread only. */
 public final class NativeUi {
     private NativeUi() {
+    }
+
+    /** Removable handle returned by {@link #addButton}. */
+    public interface Registration extends AutoCloseable {
+        String id();
+
+        @Override
+        void close();
+    }
+
+    /**
+     * Registers a native game button (generated Button subclass) that is added
+     * to the active native menu whenever {@code screen} opens. Coordinates and
+     * size are in the game's native menu pixel space. The button is injected at
+     * a safe frame boundary via {@link #enqueue}; the callback runs on the main
+     * thread. Use {@link NativeMenu#addButton} for one-off manual injection.
+     */
+    public static Registration addButton(ScreenId screen, String id, String label,
+                                         int x, int y, int width, int height, Runnable onClick) {
+        return NativeMenuInjector.add(screen, id, label, x, y, width, height, onClick);
+    }
+
+    public static void removeButton(String id) {
+        NativeMenuInjector.remove(id);
     }
 
     public static ScreenId currentScreen() {

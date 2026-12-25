@@ -5,7 +5,7 @@
   "displayName": "Age of History 3 Steam game.jar 2026-12-19",
   "exeSha256": "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d",
   "exeSize": 22480739,
-  "loaderApi": "0.8.0",
+  "loaderApi": "0.8.5",
   "classHashes": {
     "aoc/kingdoms/lukasz/jakowski/AA_Game": "66adeb8d309ae01279f7d459b3cfbc42eb3f967265e3b1f24f3bf51e5f55dcf2",
     "aoc/kingdoms/lukasz/jakowski/FileManager": "a22f420f69ce64f5cfeadc386cae859ecf2261fa95e7a8fdb6456e7c89d9fc77",
@@ -22,7 +22,13 @@
     "aoc/kingdoms/lukasz/menus/NewGame/NewGame": "36f0301f9f12145c5e3c99d57a68aea1bd69224b1e0e745ed3b29c8ecfa748ac",
     "aoc/kingdoms/lukasz/map/province/data/ProvinceData4": "a3eedfb0dbf7d78d85a481aff0349459de9ef5c766e72feb5a53e9f8c108e5cb",
     "aoc/kingdoms/lukasz/map/LawsManager": "d246ebbddae16c6db3b21c3cee6fabebd7cab5055fba3cbacb47e0ad1feb91b9",
-    "aoc/kingdoms/lukasz/events/EventsManager": "2ca395e45b492b874559e0026efee891abfe61814a20ffd075208e438eb7963d"
+    "aoc/kingdoms/lukasz/events/EventsManager": "2ca395e45b492b874559e0026efee891abfe61814a20ffd075208e438eb7963d",
+    "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager": "b7803bb2c5334a9ac6e2fcec0f137686c23a91ae7b5c21e2d8007b5fc07d3c9d",
+    "aoc/kingdoms/lukasz/map/battles/BattleManager": "298a429b4d1256b4e55833fb1141f4ace041e2fe89cc4c9b7f67aa655039bc1f",
+    "aoc/kingdoms/lukasz/map/battles/Battle": "be9231a2e52393cbae7913d3353b21548682791e85f7e579336bd2e18647e21c",
+    "aoc/kingdoms/lukasz/map/PeaceTreaty": "cf5a96762b79672c38e460951b717808df3b7fa47ce0d3bdf932f58e18759866",
+    "aoc/kingdoms/lukasz/events/Event": "fda7ec28372eb96f804b008f187ebd0c0143d8b7f228eb3dcb5613fef34ebbe1",
+    "aoc/kingdoms/lukasz/events/EventOption": "ca6f4394f95da5b42117a32cdbf0c7d4a3a09b6fb8ebb0f44cc720b95bc5ce8c"
   },
   "hooks": [
     {
@@ -518,6 +524,114 @@
       "desc": "(IIII)V",
       "at": "ENTRY",
       "handler": "onEventDecision",
+      "required": false
+    },
+    {
+      "id": "event.ai.update",
+      "class": "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+      "method": "updateAll",
+      "desc": "()V",
+      "at": "ENTRY",
+      "handler": "onAiUpdate",
+      "required": false
+    },
+    {
+      "id": "event.ai.decision",
+      "class": "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+      "method": "update_BuildInvest",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onAiDecisionBefore",
+      "required": false
+    },
+    {
+      "id": "event.ai.decision",
+      "class": "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+      "method": "update_RecruitArmy",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onAiDecisionBefore",
+      "required": false
+    },
+    {
+      "id": "event.ai.decision",
+      "class": "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+      "method": "update_RecruitGenerals",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onAiDecisionBefore",
+      "required": false
+    },
+    {
+      "id": "event.ai.decision",
+      "class": "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+      "method": "update_CoresReligion",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onAiDecisionBefore",
+      "required": false
+    },
+    {
+      "id": "event.ai.decision",
+      "class": "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+      "method": "update_MoveUnits",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onAiDecisionBefore",
+      "required": false
+    },
+    {
+      "id": "event.ai.decision",
+      "class": "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+      "method": "update_ReorganizeArmiesAtPeace",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onAiDecisionBefore",
+      "required": false
+    },
+    {
+      "id": "event.battle.created",
+      "class": "aoc/kingdoms/lukasz/map/battles/BattleManager",
+      "method": "addBattle",
+      "desc": "(Laoc/kingdoms/lukasz/map/battles/Battle;)V",
+      "at": "ENTRY",
+      "handler": "onBattleCreated",
+      "required": false
+    },
+    {
+      "id": "event.battle.update",
+      "class": "aoc/kingdoms/lukasz/map/battles/Battle",
+      "method": "updateBattle",
+      "desc": "()V",
+      "at": "ENTRY",
+      "handler": "onBattleUpdate",
+      "required": false
+    },
+    {
+      "id": "event.peace.treaty.before",
+      "class": "aoc/kingdoms/lukasz/map/PeaceTreaty",
+      "method": "enforceDemands",
+      "desc": "(Z)Z",
+      "at": "ENTRY",
+      "handler": "onPeaceTreatyEnforceBefore",
+      "required": false
+    },
+    {
+      "id": "event.event.trigger",
+      "class": "aoc/kingdoms/lukasz/events/Event",
+      "method": "runTriggers",
+      "desc": "(I)Z",
+      "at": "RETURN",
+      "handler": "onEventTriggerResult",
+      "required": false
+    },
+    {
+      "id": "event.event.outcome.before",
+      "class": "aoc/kingdoms/lukasz/events/EventOption",
+      "method": "executeOutcome",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onEventOutcomeBefore",
       "required": false
     }
   ]

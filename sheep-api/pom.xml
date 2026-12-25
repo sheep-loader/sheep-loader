@@ -6,7 +6,7 @@
   <parent>
     <groupId>sheep.mod</groupId>
     <artifactId>sheep-loader-parent</artifactId>
-    <version>0.8.0</version>
+    <version>0.8.5</version>
   </parent>
   <artifactId>sheep-api</artifactId>
   <name>sheep-api</name>
@@ -36,6 +36,12 @@
     <dependency>
       <groupId>org.ow2.asm</groupId>
       <artifactId>asm</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjdk.nashorn</groupId>
+      <artifactId>nashorn-core</artifactId>
+      <version>15.6</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

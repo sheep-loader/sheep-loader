@@ -33,6 +33,12 @@ import sheep.api.event.LawAdoptedEvent;
 import sheep.api.event.EventDecisionEvent;
 import sheep.api.event.SiegeProgressEvent;
 import sheep.api.event.SiegeStatusEvent;
+import sheep.api.event.AiDecisionEvent;
+import sheep.api.event.AiUpdateEvent;
+import sheep.api.event.BattleCreatedEvent;
+import sheep.api.event.EventOutcomeEvent;
+import sheep.api.event.EventTriggerEvent;
+import sheep.api.event.PeaceTreatyEvent;
 import sheep.api.hook.Hooks;
 import sheep.api.action.ActionResult;
 import sheep.api.game.ContentLookup;
@@ -309,6 +315,27 @@ class ApiFeaturesTest {
         assertTrue(extra.contains("law:2"), extra.toString());
         assertTrue(extra.contains("dec:2"), extra.toString());
         e1.close(); e2.close(); e3.close(); e4.close(); e5.close();
+
+        final List<String> big = new ArrayList<String>();
+        sheep.api.event.Subscription f1 = SheepApi.events().on(AiUpdateEvent.class, e -> big.add("ai"));
+        sheep.api.event.Subscription f2 = SheepApi.events().on(AiDecisionEvent.class, e -> { big.add("aidec:" + e.decision() + ":" + e.civId()); e.cancel(); });
+        sheep.api.event.Subscription f3 = SheepApi.events().on(BattleCreatedEvent.class, e -> big.add("battle"));
+        sheep.api.event.Subscription f4 = SheepApi.events().on(PeaceTreatyEvent.class, e -> { big.add("treaty:" + e.flag()); e.cancel(); });
+        sheep.api.event.Subscription f5 = SheepApi.events().on(EventTriggerEvent.class, e -> big.add("trig:" + e.passed()));
+        sheep.api.event.Subscription f6 = SheepApi.events().on(EventOutcomeEvent.class, e -> { big.add("out:" + e.civId()); e.cancel(); });
+        GameHooks.fire(GameHooks.AI_UPDATE, "mgr");
+        assertTrue(GameHooks.fireCancellable(GameHooks.AI_DECISION, "build_invest", Integer.valueOf(3), "mgr"));
+        GameHooks.fire(GameHooks.BATTLE_CREATED, (Object) null);
+        assertTrue(GameHooks.fireCancellable(GameHooks.PEACE_TREATY_ENFORCE_BEFORE, "treaty", Boolean.TRUE));
+        GameHooks.fire(GameHooks.EVENT_TRIGGER, "event", Integer.valueOf(1), Integer.valueOf(9));
+        assertTrue(GameHooks.fireCancellable(GameHooks.EVENT_OUTCOME_BEFORE, "option", Integer.valueOf(5)));
+        assertTrue(big.contains("ai"), big.toString());
+        assertTrue(big.contains("aidec:build_invest:3"), big.toString());
+        assertTrue(big.contains("battle"), big.toString());
+        assertTrue(big.contains("treaty:true"), big.toString());
+        assertTrue(big.contains("trig:true"), big.toString());
+        assertTrue(big.contains("out:5"), big.toString());
+        f1.close(); f2.close(); f3.close(); f4.close(); f5.close(); f6.close();
 
         // Hook argument arrays are isolated between listeners
         final List<String> observed = new ArrayList<String>();

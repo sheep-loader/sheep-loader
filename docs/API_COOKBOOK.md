@@ -1,6 +1,6 @@
-# Sheep API Cookbook（0.8.0）
+# Sheep API Cookbook（0.8.5）
 
-以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.8.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
+以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.8.5"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
 ## 1. 按 mod 隔离的配置
 
@@ -205,6 +205,89 @@ String msg = Localization.format("mymod.greet", civ.name());
 String locale = Localization.currentLocale(); // 自动读取游戏当前语言
 ```
 
-## 12. 直接使用 Mixin（可选）
+## 12. 大型玩法 Hook：AI / 战斗 / 和平条约 / 事件（0.8.5）
+
+```java
+// 阻止某文明的 AI 扩军步骤
+SheepApi.events().on(AiDecisionEvent.class, e -> {
+    if (e.civId() == 5 && "recruit_army".equals(e.decision())) e.cancel();
+});
+
+// AI 批次开始
+SheepApi.events().on(AiUpdateEvent.class, e -> log("AI update starts"));
+
+// 战斗创建与每 tick 更新
+SheepApi.events().on(BattleCreatedEvent.class, e -> {
+    BattleView b = e.battle();
+    log("battle created in province " + b.provinceId() + " key=" + b.key());
+});
+SheepApi.events().on(BattleUpdateEvent.class, e -> {
+    if (e.battle().round() == 3) { ... }
+});
+
+// 和平条约执行前检查/否决
+SheepApi.events().on(PeaceTreatyEvent.class, e -> {
+    PeaceTreatyView t = e.treaty();
+    if (t.vassalization() && t.civB() == SheepApi.game().playerCivId()) e.cancel();
+});
+
+// 事件条件求值结果 / 选项结果执行前
+SheepApi.events().on(EventTriggerEvent.class, e -> {
+    log("event " + e.eventId() + " passed=" + e.passed());
+});
+SheepApi.events().on(EventOutcomeEvent.class, e -> {
+    if ("forbidden_option".equals(e.optionName())) e.cancel();
+});
+```
+
+## 13. 原生菜单按钮注入（0.8.5）
+
+```java
+// 持久按钮：主菜单每次打开都会注入顶层原生菜单
+NativeUi.Registration reg = NativeUi.addButton(
+        ScreenIds.MAIN_MENU, "mymod.menu",
+        "My Mod Panel", 40, 980, 320, 48,
+        () -> SheepApi.ui().toast("Native button clicked"));
+// 不再需要时
+reg.close(); // 或 NativeUi.removeButton("mymod.menu")
+
+// 立即向当前顶层原生菜单添加按钮（主线程；建议放进 NativeUi.enqueue）
+NativeUi.enqueue(() -> {
+    NativeMenu menu = NativeUi.topMenu();
+    if (menu != null) {
+        menu.addButton("Quick Action", 1600, 40, 260, 44, () -> { ... });
+    }
+});
+```
+
+坐标/宽高是游戏原生菜单像素坐标；高度/宽度传 0 时使用默认值。生成的按钮是 `Button` 子类，回调在主线程执行。
+
+## 14. 脚本 Mod（JavaScript）
+
+```json
+{
+  "schema": 2,
+  "id": "example.my_script",
+  "version": "1.0.0",
+  "loaderApi": "^0.8.5",
+  "game": ["aoh3-win32-*"],
+  "dependencies": { "sheep.api": "^0.8.5" },
+  "scripts": ["main.js"]
+}
+```
+
+`scripts/main.js`：
+
+```javascript
+Sheep.on("warDeclare", function (e) {
+    var p = Sheep.playerCivilization();
+    if (p !== null && e.attackerCivId() === p.id()) e.cancel();
+});
+Sheep.scheduleSeconds(2, function () { Sheep.ui().toast("2s later"); });
+```
+
+完整事件名、`Sheep` 门面方法与安全说明见 [SCRIPTING.md](SCRIPTING.md)。
+
+## 15. 直接使用 Mixin（可选）
 
 需要修改 API 未覆盖的字节码时，仍可在同一 mod 中提供 Mixin 配置；`sheep-api` 的事件系统与 Mixin 可共存。参见 `docs/API.md` 1.2。

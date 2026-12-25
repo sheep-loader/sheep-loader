@@ -376,6 +376,13 @@ public final class SheepCli {
                     problems++;
                 }
             }
+            if (!ctx.overlay.diagnostics().isEmpty()) {
+                out.println("Overlay diagnostics (" + ctx.overlay.diagnostics().size() + "):");
+                for (String d : ctx.overlay.diagnostics()) {
+                    out.println("  [problem] " + d);
+                    problems++;
+                }
+            }
             Set<String> paths = ctx.overlay.overlayPaths();
             for (String path : paths) {
                 OverlayEngine.ResolvedFile resolved = ctx.overlay.resolve(path);

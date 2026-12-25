@@ -43,7 +43,13 @@ class HookTransformerTest {
             "aoc/kingdoms/lukasz/menus/NewGame/NewGame",
             "aoc/kingdoms/lukasz/map/province/data/ProvinceData4",
             "aoc/kingdoms/lukasz/map/LawsManager",
-            "aoc/kingdoms/lukasz/events/EventsManager"
+            "aoc/kingdoms/lukasz/events/EventsManager",
+            "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+            "aoc/kingdoms/lukasz/map/battles/BattleManager",
+            "aoc/kingdoms/lukasz/map/battles/Battle",
+            "aoc/kingdoms/lukasz/map/PeaceTreaty",
+            "aoc/kingdoms/lukasz/events/Event",
+            "aoc/kingdoms/lukasz/events/EventOption"
     };
 
     @Test
