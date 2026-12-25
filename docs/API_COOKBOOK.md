@@ -1,6 +1,6 @@
-# Sheep API Cookbook（0.7.0）
+# Sheep API Cookbook（0.7.1）
 
-以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.7.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
+以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.7.1"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
 ## 1. 按 mod 隔离的配置
 

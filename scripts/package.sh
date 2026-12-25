@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="0.7.0"
+VERSION="0.7.1"
 NAME="sheep-loader-${VERSION}"
 DIST="${ROOT}/dist/${NAME}"
 
@@ -34,7 +34,7 @@ fi
 mvn -q package
 
 rm -rf "${DIST}"
-mkdir -p "${DIST}/payload/loader" "${DIST}/payload/api" "${DIST}/payload/adapters" "${DIST}/payload/lib" "${DIST}/docs" "${DIST}/examples"
+mkdir -p "${DIST}/payload/loader" "${DIST}/payload/api" "${DIST}/payload/adapters" "${DIST}/payload/lib" "${DIST}/docs"
 
 cp sheep-installer/target/sheep-installer.jar "${DIST}/sheep-installer.jar"
 cp sheep-loader/target/sheep-agent.jar "${DIST}/payload/loader/sheep-agent.jar"
@@ -45,9 +45,6 @@ cp scripts/install.bat scripts/uninstall.bat scripts/install.sh scripts/uninstal
 chmod +x "${DIST}/install.sh" "${DIST}/uninstall.sh"
 cp README.md LICENSE LICENSE-CLOSED-SOURCE.md "${DIST}/"
 cp docs/*.md "${DIST}/docs/"
-cp examples/example-code-mod/target/example-code-mod.jar "${DIST}/examples/"
-cp examples/example-data-mod/target/example-data-mod.jar "${DIST}/examples/"
-cp examples/example-mixin-mod/target/example-mixin-mod.jar "${DIST}/examples/"
 printf '%s\n' "${VERSION}" > "${DIST}/VERSION"
 
 find "${DIST}" -name '*.tmp' -delete

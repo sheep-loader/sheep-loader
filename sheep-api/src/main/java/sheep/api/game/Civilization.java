@@ -218,7 +218,7 @@ public final class Civilization {
     }
 
     // ------------------------------------------------------------------
-    // Technology / loans / war weariness (0.7.0)
+    // Technology / loans / war weariness (0.7.1)
     // ------------------------------------------------------------------
 
     public int researchedTechnologyCount() {

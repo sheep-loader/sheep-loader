@@ -153,7 +153,7 @@ class ModResolverTest {
         Files.createDirectories(good.getParent());
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(good))) {
             zip.putNextEntry(new ZipEntry("mod.json"));
-            zip.write("{id:'mixin.only', version:'1.0.0', loaderApi:'^0.7.0', mixins:['mixin.only.mixins.json']}".getBytes(StandardCharsets.UTF_8));
+            zip.write("{id:'mixin.only', version:'1.0.0', loaderApi:'^0.7.1', mixins:['mixin.only.mixins.json']}".getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
             zip.putNextEntry(new ZipEntry("mixin.only.mixins.json"));
             zip.write("{}".getBytes(StandardCharsets.UTF_8));
@@ -166,12 +166,12 @@ class ModResolverTest {
         // Rewrite manifest with mixins but without the referenced resource.
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(bad))) {
             zip.putNextEntry(new ZipEntry("mod.json"));
-            zip.write("{id:'mixin.missing', version:'1.0.0', loaderApi:'^0.7.0', mixins:['missing.mixins.json']}".getBytes(StandardCharsets.UTF_8));
+            zip.write("{id:'mixin.missing', version:'1.0.0', loaderApi:'^0.7.1', mixins:['missing.mixins.json']}".getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
         }
         ModConfig config = ModConfig.defaults();
         // Use a helper adapter compatible with the current loader API version.
-        Adapter adapter = Adapter.fromJson("{adapterId:'test-adapter', gameVersion:'test-game', exeSha256:'deadbeef', loaderApi:'0.7.0', "
+        Adapter adapter = Adapter.fromJson("{adapterId:'test-adapter', gameVersion:'test-game', exeSha256:'deadbeef', loaderApi:'0.7.1', "
                 + "classHashes:{'a/b/C':'abc'}, hooks:[]}");
         ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter, config, log);
         assertTrue(ids(r).contains("mixin.only"), r.errors.toString());

@@ -68,12 +68,12 @@ SheepLangDemo = 语言覆盖生效了！
 
 ## 4. 示例
 
-`examples/example-data-mod.jar` 内置：
+源码仓库示例模块 `examples/example-data-mod`（发布包不包含示例 mod，需自行构建）内置：
 
 - `lang/default.properties`：覆盖 `NewGame`，新增 `SheepLangDemo`
 - `lang/cn_sp.properties`：覆盖 `NewGame` 和新增 `SheepLangDemo` 的中文版本
 
-安装后启动游戏，英文/简体中文菜单中的“新游戏”按钮文本应分别变为带 `(Sheep Lang Overlay)` / `（Sheep 语言覆盖）` 的文本，且日志包含：
+构建并手动放入 `sheep-mod/` 后启动游戏，英文/简体中文菜单中的“新游戏”按钮文本应分别变为带 `(Sheep Lang Overlay)` / `（Sheep 语言覆盖）` 的文本，且日志包含：
 
 ```text
 Registered language overlay from sheep.example.data: example-data-mod.jar!lang/default.properties -> game/languages/Bundle.properties

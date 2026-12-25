@@ -32,7 +32,7 @@ public final class GameHooks {
     public static final String SCENARIO_LOADED = "scenario.loaded";
     public static final String NEW_GAME_STARTED = "newgame.started";
     public static final String SAVE_LOADED = "save.loaded";
-    // 0.7.0: before/cancellable hooks and additional gameplay notifications
+    // 0.7.1: before/cancellable hooks and additional gameplay notifications
     public static final String WAR_DECLARE_BEFORE = "war.declare.before";
     public static final String BUILDING_QUEUE_BEFORE = "building.queue.before";
     public static final String BUILDING_CANCELED = "building.canceled";
