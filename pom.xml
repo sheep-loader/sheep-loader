@@ -6,7 +6,7 @@
 
   <groupId>sheep.mod</groupId>
   <artifactId>sheep-loader-parent</artifactId>
-  <version>0.6.1</version>
+  <version>0.7.0</version>
   <packaging>pom</packaging>
   <name>sheep-loader parent</name>
   <licenses>
@@ -36,7 +36,7 @@
     <maven.compiler.release>8</maven.compiler.release>
     <asm.version>9.6</asm.version>
     <mixin.version>0.15.5+mixin.0.8.7</mixin.version>
-    <gdx.version>1.12.1</gdx.version>
+    <gdx.version>1.10.0</gdx.version>
     <junit.version>5.10.2</junit.version>
   </properties>
 

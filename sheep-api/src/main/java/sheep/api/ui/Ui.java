@@ -40,4 +40,13 @@ public interface Ui {
 
     /** Shows a toast for the given number of main-thread frames. */
     void toast(String message, int durationFrames);
+
+    /** Global key bindings handled on the main thread. */
+    Keybindings keybindings();
+
+    /** Buttons shown on the native main-menu toolbar overlay. */
+    MenuButtons menuButtons();
+
+    /** Mod settings pages reachable from the main-menu toolbar. */
+    ModSettings settings();
 }

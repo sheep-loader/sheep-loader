@@ -27,8 +27,13 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import sheep.api.core.Scheduler;
 import sheep.api.core.SheepApiRuntime;
 import sheep.api.ui.FontManager;
+import sheep.api.ui.Keybindings;
+import sheep.api.ui.MenuButtons;
+import sheep.api.ui.ModSettings;
 import sheep.api.ui.ScreenId;
+import sheep.api.ui.ScreenIds;
 import sheep.api.ui.ScreenRegistry;
+import sheep.api.ui.SettingsPage;
 import sheep.api.ui.Ui;
 import sheep.api.ui.UiContext;
 import sheep.api.ui.UiKit;
@@ -66,6 +71,10 @@ public final class UiRuntime {
     }
 
     public static void onFrame() {
+        try {
+            NativeBridge.flushQueued();
+        } catch (Throwable ignored) {
+        }
         UI.frame();
     }
 
@@ -112,7 +121,8 @@ public final class UiRuntime {
         }
     }
 
-    private static final class UiImpl implements Ui, UiContext.UiImplAccess, ScreenRegistry {
+    private static final class UiImpl implements Ui, UiContext.UiImplAccess, ScreenRegistry,
+            Keybindings, MenuButtons, ModSettings {
         final UiTheme theme = new UiTheme();
         final Map<String, Entry> overlays = new LinkedHashMap<String, Entry>();
         final Map<ScreenId, ScreenEntry> replacements = new LinkedHashMap<ScreenId, ScreenEntry>();
@@ -132,6 +142,323 @@ public final class UiRuntime {
         int lastNativeViewId = Integer.MIN_VALUE;
         InputProcessor previousInput;
         InputMultiplexer installedMultiplexer;
+
+        // 0.7.0: key bindings, main-menu toolbar, mod settings, dialogs
+        static final String TOOLBAR_OVERLAY_ID = "sheep.ui.main_menu_toolbar";
+        static final String SETTINGS_HUB_ID = "sheep.ui.settings.hub";
+        static final String SETTINGS_PAGE_ID = "sheep.ui.settings.page";
+        final Map<String, KeyBindingEntry> keyBindings = new LinkedHashMap<String, KeyBindingEntry>();
+        final Map<String, MenuButtonEntry> menuButtons = new LinkedHashMap<String, MenuButtonEntry>();
+        final Map<String, SettingsEntry> settingsEntries = new LinkedHashMap<String, SettingsEntry>();
+        final java.util.concurrent.atomic.AtomicInteger bindingSeq = new java.util.concurrent.atomic.AtomicInteger();
+        Actor toolbarActor;
+        boolean toolbarRebuilding;
+
+        // ------------------------------------------------------------------
+        // Key bindings / main-menu toolbar / mod settings (0.7.0)
+        // ------------------------------------------------------------------
+
+        private static final class KeyBindingEntry {
+            final String id;
+            final int keyCode;
+            final Runnable action;
+            KeyBindingEntry(String id, int keyCode, Runnable action) {
+                this.id = id; this.keyCode = keyCode; this.action = action;
+            }
+        }
+
+        private final class KeyBindingHandle implements Keybindings.Binding {
+            final KeyBindingEntry entry;
+            KeyBindingHandle(KeyBindingEntry entry) { this.entry = entry; }
+            @Override public int keyCode() { return entry.keyCode; }
+            @Override public String id() { return entry.id; }
+            @Override public void close() { unbind(entry.id); }
+        }
+
+        @Override
+        public Keybindings keybindings() {
+            return this;
+        }
+
+        @Override
+        public Keybindings.Binding bind(int keyCode, Runnable action) {
+            String id = "key." + keyCode + "." + bindingSeq.incrementAndGet();
+            return bind(id, keyCode, action);
+        }
+
+        @Override
+        public Keybindings.Binding bind(String id, int keyCode, Runnable action) {
+            if (id == null || id.trim().isEmpty()) throw new IllegalArgumentException("binding id is required");
+            if (action == null) throw new NullPointerException("action");
+            keyBindings.remove(id);
+            KeyBindingEntry entry = new KeyBindingEntry(id, keyCode, action);
+            keyBindings.put(id, entry);
+            return new KeyBindingHandle(entry);
+        }
+
+        @Override
+        public void unbind(int keyCode) {
+            java.util.Iterator<Map.Entry<String, KeyBindingEntry>> it = keyBindings.entrySet().iterator();
+            while (it.hasNext()) {
+                if (it.next().getValue().keyCode == keyCode) it.remove();
+            }
+        }
+
+        @Override
+        public void unbind(String id) {
+            keyBindings.remove(id);
+        }
+
+        @Override
+        public void clear() {
+            keyBindings.clear();
+        }
+
+        @Override
+        public Set<Integer> boundKeys() {
+            Set<Integer> out = new LinkedHashSet<Integer>();
+            for (KeyBindingEntry e : keyBindings.values()) out.add(Integer.valueOf(e.keyCode));
+            return out;
+        }
+
+        boolean dispatchKey(int keyCode) {
+            if (keyBindings.isEmpty()) return false;
+            java.util.List<KeyBindingEntry> matches = new java.util.ArrayList<KeyBindingEntry>();
+            for (KeyBindingEntry e : keyBindings.values()) {
+                if (e.keyCode == keyCode) matches.add(e);
+            }
+            if (matches.isEmpty()) return false;
+            for (KeyBindingEntry e : matches) {
+                try {
+                    e.action.run();
+                } catch (Throwable t) {
+                    if (Gdx.app != null) Gdx.app.error("[sheep-ui]", "Key binding failed (" + e.id + ")", t);
+                }
+            }
+            return true;
+        }
+
+        private static final class MenuButtonEntry {
+            final String id;
+            final String label;
+            final Runnable onClick;
+            MenuButtonEntry(String id, String label, Runnable onClick) {
+                this.id = id; this.label = label; this.onClick = onClick;
+            }
+        }
+
+        private final class MenuButtonHandle implements MenuButtons.Subscription {
+            final String id;
+            MenuButtonHandle(String id) { this.id = id; }
+            @Override public void close() { remove(id); }
+        }
+
+        @Override
+        public MenuButtons menuButtons() {
+            return this;
+        }
+
+        @Override
+        public MenuButtons.Subscription add(String id, String label, Runnable onClick) {
+            if (id == null || id.trim().isEmpty()) throw new IllegalArgumentException("button id is required");
+            if (onClick == null) throw new NullPointerException("onClick");
+            menuButtons.put(id, new MenuButtonEntry(id, label == null ? id : label, onClick));
+            rebuildMenuToolbar();
+            return new MenuButtonHandle(id);
+        }
+
+        @Override
+        public void remove(String id) {
+            if (menuButtons.remove(id) != null) {
+                rebuildMenuToolbar();
+            }
+        }
+
+        @Override
+        public Set<String> ids() {
+            return new LinkedHashSet<String>(menuButtons.keySet());
+        }
+
+        private static final class SettingsEntry {
+            final String modId;
+            final String title;
+            final SettingsPage page;
+            SettingsEntry(String modId, String title, SettingsPage page) {
+                this.modId = modId; this.title = title; this.page = page;
+            }
+        }
+
+        private final class SettingsHandle implements ModSettings.Subscription {
+            final String modId;
+            SettingsHandle(String modId) { this.modId = modId; }
+            @Override public void close() { unregister(modId); }
+        }
+
+        @Override
+        public ModSettings settings() {
+            return this;
+        }
+
+        @Override
+        public ModSettings.Subscription register(String modId, String title, SettingsPage page) {
+            if (modId == null || modId.trim().isEmpty()) throw new IllegalArgumentException("modId is required");
+            if (page == null) throw new NullPointerException("page");
+            SettingsEntry old = settingsEntries.remove(modId);
+            if (old != null && initialized) {
+                // page overlay will be disposed when removed; avoid disposing old page twice
+                removeOverlay(SETTINGS_PAGE_ID);
+            }
+            settingsEntries.put(modId, new SettingsEntry(modId, title == null ? modId : title, page));
+            rebuildMenuToolbar();
+            return new SettingsHandle(modId);
+        }
+
+        @Override
+        public void unregister(String modId) {
+            if (settingsEntries.remove(modId) != null) {
+                removeOverlay(SETTINGS_PAGE_ID);
+                rebuildMenuToolbar();
+            }
+        }
+
+        @Override
+        public Set<String> modIds() {
+            return new LinkedHashSet<String>(settingsEntries.keySet());
+        }
+
+        @Override
+        public void open() {
+            openSettingsHub();
+        }
+
+        private void rebuildMenuToolbar() {
+            if (toolbarRebuilding) return;
+            toolbarRebuilding = true;
+            try {
+                if (overlays.containsKey(TOOLBAR_OVERLAY_ID)) {
+                    removeOverlay(TOOLBAR_OVERLAY_ID);
+                }
+                toolbarActor = null;
+                if (menuButtons.isEmpty() && settingsEntries.isEmpty()) {
+                    return;
+                }
+                addOverlay(TOOLBAR_OVERLAY_ID, UiLayer.WINDOW, new UiOverlay() {
+                    @Override
+                    public Actor createActor(final UiContext ctx) {
+                        Table root = new Table(ctx.kit().skin());
+                        root.setFillParent(true);
+                        root.bottom().left().pad(24f);
+                        Table panel = ctx.kit().panel();
+                        panel.add(ctx.kit().mutedLabel("Sheep Mods")).left().padBottom(4f).row();
+                        for (final MenuButtonEntry b : new java.util.ArrayList<MenuButtonEntry>(menuButtons.values())) {
+                            panel.add(ctx.kit().button(b.label, b.onClick)).width(320f).height(44f).padBottom(4f).row();
+                        }
+                        if (!settingsEntries.isEmpty()) {
+                            panel.add(ctx.kit().button("Mod Settings", new Runnable() {
+                                @Override public void run() { openSettingsHub(); }
+                            })).width(320f).height(44f).padBottom(4f).row();
+                        }
+                        root.add(panel);
+                        toolbarActor = root;
+                        root.setVisible(isMainMenuActive());
+                        return root;
+                    }
+                });
+            } finally {
+                toolbarRebuilding = false;
+            }
+            refreshToolbarVisibility();
+        }
+
+        private static boolean isMainMenuActive() {
+            try {
+                return ScreenIds.MAIN_MENU.equals(NativeBridge.currentScreenId());
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        private void refreshToolbarVisibility() {
+            if (toolbarActor != null) {
+                toolbarActor.setVisible(isMainMenuActive());
+            }
+        }
+
+        private void openSettingsHub() {
+            if (settingsEntries.isEmpty()) return;
+            removeOverlay(SETTINGS_HUB_ID);
+            addOverlay(SETTINGS_HUB_ID, UiLayer.MODAL, new UiOverlay() {
+                @Override
+                public Actor createActor(final UiContext ctx) {
+                    Table root = new Table(ctx.kit().skin());
+                    root.setFillParent(true);
+                    root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0f, 0f, 0f, 0.62f)));
+                    Table panel = ctx.kit().panel();
+                    Label title = ctx.kit().title("Mod Settings");
+                    title.setColor(ctx.theme().accent);
+                    panel.add(title).padBottom(12f).row();
+                    for (final SettingsEntry e : new java.util.ArrayList<SettingsEntry>(settingsEntries.values())) {
+                        panel.add(ctx.kit().button(e.title, new Runnable() {
+                            @Override public void run() { openSettingsPage(e.modId); }
+                        })).width(460f).height(48f).padBottom(6f).row();
+                    }
+                    panel.add(ctx.kit().button("Close", new Runnable() {
+                        @Override public void run() { removeOverlay(SETTINGS_HUB_ID); }
+                    })).width(200f).height(44f).padTop(8f).row();
+                    root.add(panel).width(640f);
+                    return root;
+                }
+            });
+        }
+
+        private void openSettingsPage(final String modId) {
+            final SettingsEntry entry = settingsEntries.get(modId);
+            if (entry == null) return;
+            removeOverlay(SETTINGS_HUB_ID);
+            removeOverlay(SETTINGS_PAGE_ID);
+            addOverlay(SETTINGS_PAGE_ID, UiLayer.MODAL, new UiOverlay() {
+                @Override
+                public Actor createActor(final UiContext ctx) {
+                    Table root = new Table(ctx.kit().skin());
+                    root.setFillParent(true);
+                    root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0.02f, 0.03f, 0.05f, 0.94f)));
+                    root.top().left().pad(24f);
+                    Table header = new Table(ctx.kit().skin());
+                    header.left();
+                    header.add(ctx.kit().button("Back", new Runnable() {
+                        @Override public void run() {
+                            removeOverlay(SETTINGS_PAGE_ID);
+                            openSettingsHub();
+                        }
+                    })).width(140f).height(44f).padRight(16f);
+                    Label title = ctx.kit().title(entry.title);
+                    title.setColor(ctx.theme().accent);
+                    header.add(title).left();
+                    root.add(header).left().padBottom(12f).row();
+                    Actor content = entry.page.createActor(ctx);
+                    if (content != null) {
+                        root.add(content).expand().fill().left().top();
+                    }
+                    return root;
+                }
+
+                @Override
+                public void update(UiContext ctx, float delta) {
+                    try {
+                        entry.page.update(ctx, delta);
+                    } catch (Throwable ignored) {
+                    }
+                }
+
+                @Override
+                public void dispose() {
+                    try {
+                        entry.page.dispose();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        }
 
         // ------------------------------------------------------------------
         // Overlays
@@ -609,6 +936,7 @@ public final class UiRuntime {
                 g.setSize(w, h);
             }
             refreshScreen(delta);
+            refreshToolbarVisibility();
             for (Entry e : overlays.values()) {
                 if (e.actor == null) {
                     continue;
@@ -691,7 +1019,9 @@ public final class UiRuntime {
 
         @Override
         public boolean keyDown(int keycode) {
-            return stage.keyDown(keycode) || ui.capturesAllInputNow();
+            if (stage.keyDown(keycode)) return true;
+            if (ui.dispatchKey(keycode)) return true;
+            return ui.capturesAllInputNow();
         }
 
         @Override
@@ -714,7 +1044,7 @@ public final class UiRuntime {
             return stage.touchUp(screenX, screenY, pointer, button) || ui.capturesAllInputNow();
         }
 
-        @Override
+        // Not present on libGDX 1.10 InputProcessor, but still overrides the default method on 1.12+/1.13.
         public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
             return ui.capturesAllInputNow();
         }

@@ -55,6 +55,6 @@ THE POSSIBILITY OF SUCH DAMAGE.
 
 ## libGDX (compile-time only)
 
-`sheep-loader`, `sheep-api` and examples compile against the public libGDX 1.12.1 API (`Files`, `FileHandle`, Scene2D/Scene2D.UI; Apache License 2.0).
+`sheep-loader`, `sheep-api` and examples compile against the public libGDX 1.10.0 API (lowest supported game runtime; compatible with the 1.13.0 runtime bundled in 2024 builds) (`Files`, `FileHandle`, Scene2D/Scene2D.UI; Apache License 2.0).
 libGDX classes are **not** bundled; at runtime they are provided by the user's own Age of History 3 installation.
 

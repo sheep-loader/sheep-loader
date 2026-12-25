@@ -29,11 +29,24 @@ public final class HelloMod implements ModInitializer {
     @Override
     public void onLoad(final LoaderContext loader) {
         loader.logger().info("onLoad (example API mod, sheep-api " + SheepApi.API_VERSION + ")");
+        // Per-mod isolated config directory: sheep-mod/.sheep/config/<modId>/config.json
+        sheep.api.core.ModConfig config = SheepApi.config(loader.mod().id(), "config.json");
+        if (!config.data().containsKey("hudEnabled")) {
+            config.set("hudEnabled", Boolean.TRUE).set("frameLogInterval", 600);
+            if (!config.trySave()) {
+                loader.logger().warn("Unable to save example config");
+            }
+        }
+        final int frameLogInterval = Math.max(60, config.getInt("frameLogInterval", 600));
         SheepApi.events().on(LoaderReadyEvent.class, e -> loader.logger().info("LoaderReadyEvent: Sheep API is ready"));
+        SheepApi.events().on(sheep.api.event.WarDeclareEvent.class, e -> {
+            // Cancellable before-event: call e.cancel() to veto a war declaration.
+            loader.logger().info("WarDeclareEvent (cancellable): " + e.attackerCivId() + " -> " + e.defenderCivId());
+        });
         SheepApi.events().on(GameReadyEvent.class, e -> loader.logger().info("GameReadyEvent: game create() finished"));
         SheepApi.events().on(FrameEvent.class, e -> {
             frames++;
-            if (frames == 1 || frames % 600 == 0) {
+            if (frames == 1 || frames % frameLogInterval == 0) {
                 loader.logger().info("FrameEvent: frames=" + frames);
             }
         });

@@ -1,14 +1,24 @@
 package sheep.api.core;
 
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 
-/** Small formatting helpers for mod UI/logs. */
+/** Small formatting helpers for mod UI/logs. Locale-stable (uses Locale.ROOT). */
 public final class TextFormat {
+    private static final ThreadLocal<DecimalFormat> NUMBER_FORMAT = new ThreadLocal<DecimalFormat>() {
+        @Override
+        protected DecimalFormat initialValue() {
+            DecimalFormat df = new DecimalFormat("#,###.##", DecimalFormatSymbols.getInstance(Locale.ROOT));
+            return df;
+        }
+    };
+
     private TextFormat() {
     }
 
     public static String number(double value) {
-        return new DecimalFormat("#,###.##").format(value);
+        return NUMBER_FORMAT.get().format(value);
     }
 
     public static String compact(double value) {
@@ -21,6 +31,6 @@ public final class TextFormat {
 
     private static String trim(double v) {
         if (Math.abs(v - Math.rint(v)) < 1e-9) return String.valueOf((long) Math.rint(v));
-        return String.format(java.util.Locale.ROOT, "%.2f", v);
+        return String.format(Locale.ROOT, "%.2f", v);
     }
 }

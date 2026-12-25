@@ -6,7 +6,7 @@
   <parent>
     <groupId>sheep.mod</groupId>
     <artifactId>sheep-loader-parent</artifactId>
-    <version>0.6.1</version>
+    <version>0.7.0</version>
   </parent>
   <artifactId>sheep-api</artifactId>
   <name>sheep-api</name>
@@ -31,6 +31,11 @@
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.ow2.asm</groupId>
+      <artifactId>asm</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

@@ -3,12 +3,13 @@ package sheep.api.event;
 import sheep.api.ui.NativeElement;
 
 /** Fired when a native Menu element's actionElement() is invoked. Fires before the native action runs. */
-public final class NativeElementClickEvent {
+public final class NativeElementClickEvent implements Cancellable {
     private final Object rawMenu;
     private final Object rawElement;
     private final int index;
     private final String text;
     private final String type;
+    private boolean cancelled;
 
     public NativeElementClickEvent(Object rawMenu, Object rawElement, int index, String text, String type) {
         this.rawMenu = rawMenu; this.rawElement = rawElement; this.index = index;
@@ -20,4 +21,14 @@ public final class NativeElementClickEvent {
     public int index() { return index; }
     public String text() { return text; }
     public String type() { return type; }
+
+    @Override
+    public boolean isCancelled() {
+        return cancelled;
+    }
+
+    @Override
+    public void cancel() {
+        this.cancelled = true;
+    }
 }

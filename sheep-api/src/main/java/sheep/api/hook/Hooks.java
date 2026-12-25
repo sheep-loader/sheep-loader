@@ -14,6 +14,11 @@ public final class Hooks {
         void onHook(String hook, Object[] args);
     }
 
+    /** Listener for a before/cancellable hook; return true to cancel the game action. */
+    public interface CancellableHookListener {
+        boolean onHookCancellable(String hook, Object[] args);
+    }
+
     public interface Subscription extends AutoCloseable {
         @Override
         void close();
@@ -28,7 +33,24 @@ public final class Hooks {
         final GameHooks.Subscription sub = GameHooks.on(hook, new GameHooks.Listener() {
             @Override
             public void onHook(String h, Object[] args) {
-                listener.onHook(h, args);
+                listener.onHook(h, args == null ? new Object[0] : args.clone());
+            }
+        });
+        return new Subscription() {
+            @Override
+            public void close() {
+                sub.close();
+            }
+        };
+    }
+
+    /** Subscribes to a before/cancellable hook; return true from the listener to veto the action. */
+    public Subscription onCancellable(String hook, final CancellableHookListener listener) {
+        if (listener == null) throw new NullPointerException("listener");
+        final GameHooks.Subscription sub = GameHooks.onCancellable(hook, new GameHooks.CancellableListener() {
+            @Override
+            public boolean onHookCancellable(String h, Object[] args) {
+                return listener.onHookCancellable(h, args == null ? new Object[0] : args.clone());
             }
         });
         return new Subscription() {
@@ -45,7 +67,7 @@ public final class Hooks {
         final GameHooks.Subscription sub = GameHooks.onAny(new GameHooks.Listener() {
             @Override
             public void onHook(String h, Object[] args) {
-                listener.onHook(h, args);
+                listener.onHook(h, args == null ? new Object[0] : args.clone());
             }
         });
         return new Subscription() {
@@ -68,14 +90,34 @@ public final class Hooks {
     public static final String LOAD_AFTER = GameHooks.LOAD_AFTER;
     public static final String MENU_VIEW_CHANGED = GameHooks.MENU_VIEW_CHANGED;
     public static final String MENU_ELEMENT_CLICK = GameHooks.MENU_ELEMENT_CLICK;
+    public static final String MENU_ELEMENT_RIGHT_CLICK = GameHooks.MENU_ELEMENT_RIGHT_CLICK;
+    public static final String MENU_ELEMENT_HOVER = GameHooks.MENU_ELEMENT_HOVER;
     public static final String WAR_DECLARED = GameHooks.WAR_DECLARED;
+    public static final String WAR_DECLARE_BEFORE = GameHooks.WAR_DECLARE_BEFORE;
     public static final String PEACE_MADE = GameHooks.PEACE_MADE;
     public static final String DIPLOMACY_ACTION = GameHooks.DIPLOMACY_ACTION;
     public static final String BUILDING_QUEUED = GameHooks.BUILDING_QUEUED;
+    public static final String BUILDING_QUEUE_BEFORE = GameHooks.BUILDING_QUEUE_BEFORE;
     public static final String BUILDING_COMPLETED = GameHooks.BUILDING_COMPLETED;
+    public static final String BUILDING_CANCELED = GameHooks.BUILDING_CANCELED;
+    public static final String BUILDING_DESTROYED = GameHooks.BUILDING_DESTROYED;
     public static final String RECRUIT_QUEUED = GameHooks.RECRUIT_QUEUED;
+    public static final String RECRUIT_BEFORE = GameHooks.RECRUIT_BEFORE;
     public static final String ARMY_MOVE_ORDERED = GameHooks.ARMY_MOVE_ORDERED;
+    public static final String ARMY_MOVE_BEFORE = GameHooks.ARMY_MOVE_BEFORE;
     public static final String SCENARIO_LOADED = GameHooks.SCENARIO_LOADED;
     public static final String NEW_GAME_STARTED = GameHooks.NEW_GAME_STARTED;
     public static final String SAVE_LOADED = GameHooks.SAVE_LOADED;
+    public static final String LOAN_TAKEN = GameHooks.LOAN_TAKEN;
+    public static final String LOAN_REPAID = GameHooks.LOAN_REPAID;
+    public static final String TECHNOLOGY_RESEARCHED = GameHooks.TECHNOLOGY_RESEARCHED;
+    public static final String RESEARCH_CHANGED = GameHooks.RESEARCH_CHANGED;
+    public static final String PROVINCE_OWNER_BEFORE = GameHooks.PROVINCE_OWNER_BEFORE;
+    public static final String PROVINCE_CONTROLLER_CHANGED = GameHooks.PROVINCE_CONTROLLER_CHANGED;
+    public static final String BATTLE_STARTED = GameHooks.BATTLE_STARTED;
+    public static final String BATTLE_ENDED = GameHooks.BATTLE_ENDED;
+    public static final String SIEGE_STATUS = GameHooks.SIEGE_STATUS;
+    public static final String SIEGE_PROGRESS = GameHooks.SIEGE_PROGRESS;
+    public static final String LAW_ADOPTED = GameHooks.LAW_ADOPTED;
+    public static final String EVENT_DECISION = GameHooks.EVENT_DECISION;
 }

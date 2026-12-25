@@ -15,14 +15,30 @@ public final class Province {
     private final Object data2;
     private final Object data3;
     private final Object data4;
+    private final Object data5;
+    private final Object data6;
+    private final Object data7;
+    private final Object data8;
+    private final Object data9;
+    private final Object data10;
+    private final Object populationData;
 
-    private Province(int id, Object province, Object data, Object data2, Object data3, Object data4) {
+    Province(int id, Object province, Object data, Object data2, Object data3, Object data4,
+             Object data5, Object data6, Object data7, Object data8, Object data9, Object data10,
+             Object populationData) {
         this.id = id;
         this.province = province;
         this.data = data;
         this.data2 = data2;
         this.data3 = data3;
         this.data4 = data4;
+        this.data5 = data5;
+        this.data6 = data6;
+        this.data7 = data7;
+        this.data8 = data8;
+        this.data9 = data9;
+        this.data10 = data10;
+        this.populationData = populationData;
     }
 
     private static Object listItem(String field, int id) {
@@ -40,18 +56,32 @@ public final class Province {
         }
         return new Province(provinceId, p, listItem("lProvincesData", provinceId),
                 listItem("lProvincesData2", provinceId), listItem("lProvincesData3", provinceId),
-                listItem("lProvincesData4", provinceId));
+                listItem("lProvincesData4", provinceId), listItem("lProvincesData5", provinceId),
+                listItem("lProvincesData6", provinceId), listItem("lProvincesData7", provinceId),
+                listItem("lProvincesData8", provinceId), listItem("lProvincesData9", provinceId),
+                listItem("lProvincesData10", provinceId), listItem("lProvincesPopulation", provinceId));
     }
 
     public static List<Province> all() {
-        List<?> list = GameReflect.staticList(GameReflect.cls(GAME), "lProvinces");
-        if (list == null) {
-            return Collections.emptyList();
-        }
+        return WorldCache.provinces();
+    }
+
+    /** All provinces currently owned by {@code civId}. */
+    public static List<Province> ownedBy(int civId) {
         List<Province> out = new ArrayList<Province>();
-        for (int i = 0; i < list.size(); i++) {
-            Province p = find(i);
-            if (p != null) {
+        for (Province p : all()) {
+            if (p.ownerCivId() == civId) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** All provinces currently controlled (occupied or owned) by {@code civId}. */
+    public static List<Province> controlledBy(int civId) {
+        List<Province> out = new ArrayList<Province>();
+        for (Province p : all()) {
+            if (p.controllerCivId() == civId) {
                 out.add(p);
             }
         }
@@ -65,6 +95,36 @@ public final class Province {
     public Object unwrapProvince() {
         return province;
     }
+
+    /** Raw province data object by index (1-10), or population data for 0? Index 1..10; 11 = population. */
+    public Object rawData(int index) {
+        switch (index) {
+            case 1: return data;
+            case 2: return data2;
+            case 3: return data3;
+            case 4: return data4;
+            case 5: return data5;
+            case 6: return data6;
+            case 7: return data7;
+            case 8: return data8;
+            case 9: return data9;
+            case 10: return data10;
+            case 11: return populationData;
+            default: return null;
+        }
+    }
+
+    public Object data() { return data; }
+    public Object data2() { return data2; }
+    public Object data3() { return data3; }
+    public Object data4() { return data4; }
+    public Object data5() { return data5; }
+    public Object data6() { return data6; }
+    public Object data7() { return data7; }
+    public Object data8() { return data8; }
+    public Object data9() { return data9; }
+    public Object data10() { return data10; }
+    public Object populationData() { return populationData; }
 
     public int ownerCivId() {
         Object v = GameReflect.call(data, "getCivID", new Class<?>[0]);

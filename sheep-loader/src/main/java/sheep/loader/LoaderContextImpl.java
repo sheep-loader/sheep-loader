@@ -45,6 +45,67 @@ final class LoaderContextImpl implements LoaderContext, SheepLogger {
     }
 
     @Override
+    public boolean isMainThread() {
+        return runtime.onMainThread();
+    }
+
+    @Override
+    public byte[] readResource(String relativePath) throws IOException {
+        if (relativePath == null) {
+            throw new IllegalArgumentException("resource path is required");
+        }
+        String normalized = relativePath.replace('\\', '/');
+        while (normalized.startsWith("/")) {
+            normalized = normalized.substring(1);
+        }
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        for (String part : normalized.split("/")) {
+            if ("..".equals(part) || ".".equals(part) || part.isEmpty()) {
+                throw new IllegalArgumentException("invalid resource path: " + relativePath);
+            }
+        }
+        Path source = modInfo.source();
+        if (source == null) {
+            return null;
+        }
+        if (modInfo.archive()) {
+            if (!Files.isRegularFile(source)) {
+                return null;
+            }
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(source.toFile())) {
+                java.util.zip.ZipEntry entry = zip.getEntry(normalized);
+                if (entry == null || entry.isDirectory()) {
+                    return null;
+                }
+                try (java.io.InputStream in = zip.getInputStream(entry)) {
+                    return readAll(in);
+                }
+            }
+        }
+        if (!Files.isDirectory(source)) {
+            return null;
+        }
+        Path root = source.toAbsolutePath().normalize();
+        Path file = root.resolve(normalized).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+            return null;
+        }
+        return Files.readAllBytes(file);
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            out.write(buf, 0, n);
+        }
+        return out.toByteArray();
+    }
+
+    @Override
     public LoaderInfo loader() {
         return loaderInfo;
     }

@@ -44,6 +44,10 @@ public final class Economy {
     }
 
     public int loansCount() {
-        return GameReflect.intField(civ.unwrap(), "iLoansSize", 0);
+        return civ.loanCount();
+    }
+
+    public java.util.List<LoanInfo> loans() {
+        return civ.loans();
     }
 }

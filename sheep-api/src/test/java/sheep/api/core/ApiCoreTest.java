@@ -2,10 +2,14 @@ package sheep.api.core;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import sheep.api.event.Dispatch;
 import sheep.api.event.EventBus;
 import sheep.api.event.Subscription;
 import sheep.api.ui.ScreenId;
 import sheep.api.ui.ScreenIds;
+import sheep.loader.api.LoaderContext;
+import sheep.loader.api.LoaderInfo;
+import sheep.loader.api.ModInfo;
 import sheep.loader.api.SheepLogger;
 
 import java.nio.file.Path;
@@ -13,6 +17,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -75,6 +81,74 @@ class ApiCoreTest {
         assertEquals("sheep", reloaded.getString("name", ""));
         assertTrue(reloaded.getBoolean("enabled", false));
         assertEquals(0.5, reloaded.getDouble("ratio", 0.0), 0.0001);
+    }
+
+    private static final class FakeContext implements LoaderContext {
+        final TestLogger logger = new TestLogger();
+        final List<Runnable> mainQueue = new ArrayList<Runnable>();
+        boolean mainThread = true;
+
+        @Override public ModInfo mod() { return null; }
+        @Override public SheepLogger logger() { return logger; }
+        @Override public Path configDir() { return null; }
+        @Override public boolean isMainThread() { return mainThread; }
+        @Override public LoaderInfo loader() { return null; }
+        @Override public void runOnMainThread(Runnable task) {
+            if (mainThread) task.run(); else mainQueue.add(task);
+        }
+        @Override public boolean isModLoaded(String id) { return false; }
+        @Override public ModInfo modInfo(String id) { return null; }
+        @Override public List<ModInfo> loadedMods() { return java.util.Collections.emptyList(); }
+    }
+
+    @Test
+    void eventBusDispatchesToMainThreadWhenRequested() {
+        FakeContext ctx = new FakeContext();
+        ctx.mainThread = false;
+        EventBus bus = new EventBusImpl(ctx.logger, ctx);
+        final List<String> calls = new ArrayList<String>();
+        Subscription sub = bus.on(String.class, Dispatch.MAIN_THREAD, s -> calls.add("main:" + s));
+        bus.on(String.class, Dispatch.SYNC, s -> calls.add("sync:" + s));
+        bus.post("a");
+        assertEquals(java.util.Arrays.asList("sync:a"), calls);
+        assertEquals(1, ctx.mainQueue.size());
+        ctx.mainQueue.remove(0).run();
+        assertEquals(java.util.Arrays.asList("sync:a", "main:a"), calls);
+        sub.close();
+        bus.post("b");
+        assertEquals(3, calls.size());
+        assertEquals("sync:b", calls.get(2));
+    }
+
+    @Test
+    void schedulerSupportsFramesSecondsAndSubmit() throws Exception {
+        FakeContext ctx = new FakeContext();
+        Scheduler scheduler = new Scheduler(ctx);
+        final List<String> log = new ArrayList<String>();
+        scheduler.runLater(2, () -> log.add("frame2"));
+        scheduler.repeat(1, 2, () -> log.add("repeat"));
+        scheduler.runLaterSeconds(0.5, () -> log.add("sec"));
+        scheduler.tick(0.25);
+        assertEquals(java.util.Arrays.asList("repeat"), log);
+        scheduler.tick(0.25);
+        assertEquals(java.util.Arrays.asList("repeat", "frame2", "sec"), log);
+        scheduler.tick(0.0);
+        assertEquals(java.util.Arrays.asList("repeat", "frame2", "sec", "repeat"), log);
+
+        ctx.mainThread = true;
+        Future<String> immediate = scheduler.submit(() -> "now");
+        assertEquals("now", immediate.get(1, TimeUnit.SECONDS));
+        ctx.mainThread = false;
+        Future<String> queued = scheduler.submit(() -> "later");
+        assertFalse(queued.isDone());
+        ctx.mainThread = true;
+        ctx.mainQueue.remove(0).run();
+        assertEquals("later", queued.get(1, TimeUnit.SECONDS));
+        scheduler.clear();
+        scheduler.tick(0.0);
+        int before = log.size();
+        scheduler.tick(10.0);
+        assertEquals(before, log.size());
     }
 
     @Test

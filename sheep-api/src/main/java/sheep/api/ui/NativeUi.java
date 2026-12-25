@@ -15,6 +15,21 @@ public final class NativeUi {
         return NativeBridge.currentScreenId();
     }
 
+    /**
+     * Queues a native UI mutation (add/remove/replace elements, change text or
+     * visibility) to run at the next safe frame boundary on the main thread.
+     * Prefer this over mutating NativeMenu/NativeElement inside native draw or
+     * action iteration.
+     */
+    public static void enqueue(Runnable mutation) {
+        NativeBridge.enqueue(mutation);
+    }
+
+    /** Number of queued native UI mutations waiting for the next frame boundary. */
+    public static int queuedMutations() {
+        return NativeBridge.queuedMutationCount();
+    }
+
     public static List<NativeMenu> activeMenus() {
         List<Object> raw = NativeBridge.activeMenus();
         if (raw == null || raw.isEmpty()) {

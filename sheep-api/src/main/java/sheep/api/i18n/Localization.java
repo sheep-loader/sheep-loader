@@ -1,5 +1,7 @@
 package sheep.api.i18n;
 
+import sheep.api.core.GameReflect;
+
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,10 +22,13 @@ public final class Localization {
         forcedLocale = locale;
     }
 
+    /** Active language tag: forced value, {@code sheep.locale}, game language settings, then JVM locale. */
     public static String currentLocale() {
         if (forcedLocale != null) return forcedLocale;
         String prop = System.getProperty("sheep.locale");
         if (prop != null && !prop.trim().isEmpty()) return prop.trim();
+        String game = gameLocale();
+        if (game != null && !game.isEmpty()) return game;
         Locale l = Locale.getDefault();
         String lang = l.getLanguage() == null ? "" : l.getLanguage().toLowerCase(Locale.ROOT);
         String country = l.getCountry() == null ? "" : l.getCountry().toUpperCase(Locale.ROOT);
@@ -32,6 +37,33 @@ public final class Localization {
             return "cn_sp";
         }
         return lang.isEmpty() ? "default" : lang;
+    }
+
+    private static String gameLocale() {
+        try {
+            Class<?> game = GameReflect.cls("aoc.kingdoms.lukasz.jakowski.Game");
+            if (game == null) return null;
+            Object settings = GameReflect.staticField(game, "settingsManager");
+            if (settings != null) {
+                Object tag = GameReflect.instanceField(settings, "LANGUAGE_TAG");
+                if (tag instanceof String && !((String) tag).trim().isEmpty()) {
+                    return ((String) tag).trim();
+                }
+            }
+            Object lang = GameReflect.staticField(game, "lang");
+            if (lang != null) {
+                Object bundle = GameReflect.instanceField(lang, "bundle");
+                if (bundle != null) {
+                    Object locale = GameReflect.call(bundle, "getLocale", new Class<?>[0]);
+                    if (locale instanceof Locale) {
+                        String tag = ((Locale) locale).toString();
+                        if (!tag.isEmpty()) return tag;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     public static void register(String locale, String key, String value) {
@@ -44,6 +76,14 @@ public final class Localization {
         }
         if (value == null) map.remove(key);
         else map.put(key, value);
+    }
+
+    /** Registers all entries of a map for one locale. */
+    public static void registerAll(String locale, Map<String, String> entries) {
+        if (entries == null) return;
+        for (Map.Entry<String, String> e : entries.entrySet()) {
+            register(locale, e.getKey(), e.getValue());
+        }
     }
 
     /** Registers a fallback value for every locale (looked up after locale-specific values). */

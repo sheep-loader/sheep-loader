@@ -69,6 +69,18 @@ public final class Diplomacy {
         return boolCall("haveGuarantee", otherCivId);
     }
 
+    public boolean haveGuaranteeByCivID(int otherCivId) {
+        return boolCall("haveGuaranteeByCivID", otherCivId);
+    }
+
+    public boolean haveDefensivePact(int otherCivId) {
+        return boolCall("haveDefensivePact", otherCivId);
+    }
+
+    public boolean isRival(int otherCivId) {
+        return boolCall("isRival", otherCivId);
+    }
+
     /** Enemy civilization ids currently at war with this civilization. */
     public List<Integer> atWarWith() {
         return intListField("atWar");
@@ -93,6 +105,80 @@ public final class Diplomacy {
 
     public List<Integer> guarantees() {
         return intMapKeys("guarantee");
+    }
+
+    /** Civilization ids that guarantee this civilization. */
+    public List<Integer> guaranteedBy() {
+        return intMapKeys("guaranteeByCivID");
+    }
+
+    public List<Integer> defensivePacts() {
+        return intMapKeys("defensivePact");
+    }
+
+    public List<Integer> rivals() {
+        return intMapKeys("rivals");
+    }
+
+    public List<Integer> improvingRelations() {
+        return relationActionCivIds("improvingRelations");
+    }
+
+    public List<Integer> damagingRelations() {
+        return relationActionCivIds("damagingRelations");
+    }
+
+    private List<Integer> relationActionCivIds(String field) {
+        Object v = GameReflect.instanceField(raw, field);
+        if (!(v instanceof List)) {
+            return Collections.emptyList();
+        }
+        List<Integer> out = new ArrayList<Integer>();
+        for (Object item : (List<?>) v) {
+            if (item == null) continue;
+            Object id = GameReflect.instanceField(item, "iCivID");
+            if (id instanceof Number) out.add(((Number) id).intValue());
+        }
+        return out;
+    }
+
+    /** Vassals of this civilization, with tribute/manpower/liberty metadata. */
+    public List<VassalInfo> vassals() {
+        Object v = GameReflect.instanceField(raw, "lVassals");
+        if (!(v instanceof List)) {
+            return Collections.emptyList();
+        }
+        List<VassalInfo> out = new ArrayList<VassalInfo>();
+        for (Object item : (List<?>) v) {
+            if (item != null) out.add(new VassalInfo(item));
+        }
+        return out;
+    }
+
+    /** Vassal civilization ids only. */
+    public List<Integer> vassalCivIds() {
+        List<Integer> out = new ArrayList<Integer>();
+        for (VassalInfo v : vassals()) {
+            out.add(v.civId());
+        }
+        return out;
+    }
+
+    /** Returns the lord/overlord civilization id if this civilization is a vassal, otherwise -1. */
+    public int overlordCivId() {
+        for (Civilization c : Civilization.all()) {
+            if (c.id() == civId) continue;
+            Diplomacy d = Diplomacy.of(c.id());
+            if (d == null) continue;
+            for (VassalInfo v : d.vassals()) {
+                if (v.civId() == civId) return c.id();
+            }
+        }
+        return -1;
+    }
+
+    public boolean isVassal() {
+        return overlordCivId() >= 0;
     }
 
     private boolean boolCall(String name, int arg) {

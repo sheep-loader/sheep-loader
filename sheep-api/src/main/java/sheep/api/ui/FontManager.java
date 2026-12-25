@@ -132,9 +132,8 @@ public final class FontManager {
 
     /** Loads a TTF/OTF stored as a resource inside a mod jar (classpath resource). */
     public static BitmapFont loadClasspathFont(String resourcePath, int size, String characters) {
-        InputStream in = FontManager.class.getClassLoader().getResourceAsStream(resourcePath);
-        if (in == null) {
-            throw new IllegalArgumentException("font resource not found on classpath: " + resourcePath);
+        if (resourcePath == null || resourcePath.isEmpty() || resourcePath.startsWith("/")) {
+            throw new IllegalArgumentException("font resource path must be a relative path");
         }
         try {
             File dir = new File(System.getProperty("java.io.tmpdir", "."), "sheep-fonts");
@@ -144,6 +143,10 @@ public final class FontManager {
             String safe = resourcePath.replaceAll("[^A-Za-z0-9._-]", "_");
             File out = new File(dir, Integer.toHexString(resourcePath.hashCode()) + "-" + safe);
             if (!out.isFile() || out.length() == 0) {
+                InputStream in = FontManager.class.getClassLoader().getResourceAsStream(resourcePath);
+                if (in == null) {
+                    throw new IllegalArgumentException("font resource not found on classpath: " + resourcePath);
+                }
                 try (InputStream src = in; FileOutputStream fos = new FileOutputStream(out)) {
                     byte[] buf = new byte[8192];
                     int n;

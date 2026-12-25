@@ -17,6 +17,8 @@ public final class NativeBridge {
     private static final String GAME_CLASS = "aoc.kingdoms.lukasz.jakowski.Game";
     private static final String MENU_MANAGER_CLASS = "aoc.kingdoms.lukasz.menu.MenuManager";
 
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> QUEUED_MUTATIONS =
+            new java.util.concurrent.ConcurrentLinkedQueue<Runnable>();
     private static boolean mapsReady;
     private static Field gameMenuManagerField;
     private static Method getViewIdMethod;
@@ -91,6 +93,32 @@ public final class NativeBridge {
             }
         }
         return null;
+    }
+
+    /** Queues a native UI mutation to run at the next safe frame boundary on the main thread. */
+    public static void enqueue(Runnable task) {
+        if (task != null) {
+            QUEUED_MUTATIONS.add(task);
+        }
+    }
+
+    public static int queuedMutationCount() {
+        return QUEUED_MUTATIONS.size();
+    }
+
+    /** Drains queued native UI mutations; called once per frame before custom UI updates. */
+    public static void flushQueued() {
+        Runnable task;
+        int limit = 0;
+        while ((task = QUEUED_MUTATIONS.poll()) != null) {
+            try {
+                task.run();
+            } catch (Throwable ignored) {
+            }
+            if (++limit >= 1000) {
+                break;
+            }
+        }
     }
 
     public static Object menuManager() {

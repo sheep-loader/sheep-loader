@@ -42,6 +42,9 @@ public final class HookTransformer implements ClassFileTransformer {
     private static final String CIVILIZATION = "aoc/kingdoms/lukasz/map/civilization/Civilization";
     private static final String NEW_GAME = "aoc/kingdoms/lukasz/menus/NewGame/NewGame";
     private static final String MAP_SCENARIOS = "aoc/kingdoms/lukasz/map/map/MapScenarios";
+    private static final String PROVINCE_DATA4 = "aoc/kingdoms/lukasz/map/province/data/ProvinceData4";
+    private static final String LAWS_MANAGER = "aoc/kingdoms/lukasz/map/LawsManager";
+    private static final String EVENTS_MANAGER = "aoc/kingdoms/lukasz/events/EventsManager";
     private static final String STEAM_MANAGER = "aoc/kingdoms/lukasz/jakowski/Steam/SteamManager";
     private static final String STEAM_USER_STATS = "com/codedisaster/steamworks/SteamUserStats";
     private static final String VIEW_DESC = "(Laoc/kingdoms/lukasz/menu/View;)V";
@@ -49,7 +52,8 @@ public final class HookTransformer implements ClassFileTransformer {
     private static final Set<String> TARGETS = new HashSet<String>(Arrays.asList(
             AA_GAME, FILE_MANAGER, GAME_CALENDAR, GAME_THREAD,
             SAVE_GAME_MANAGER, MENU_LOAD_SAVED_GAME, MENU_MANAGER, MENU,
-            DIPLOMACY_MANAGER, PROVINCE, CIVILIZATION, NEW_GAME, MAP_SCENARIOS));
+            DIPLOMACY_MANAGER, PROVINCE, CIVILIZATION, NEW_GAME, MAP_SCENARIOS,
+            PROVINCE_DATA4, LAWS_MANAGER, EVENTS_MANAGER));
 
     private final SheepRuntime runtime;
 
@@ -161,6 +165,15 @@ public final class HookTransformer implements ClassFileTransformer {
             if (MAP_SCENARIOS.equals(owner)) {
                 return hookMapScenarios(mv, access, name, descriptor);
             }
+            if (PROVINCE_DATA4.equals(owner)) {
+                return hookProvinceData4(mv, access, name, descriptor);
+            }
+            if (LAWS_MANAGER.equals(owner)) {
+                return hookLawsManager(mv, access, name, descriptor);
+            }
+            if (EVENTS_MANAGER.equals(owner)) {
+                return hookEventsManager(mv, access, name, descriptor);
+            }
             return mv;
         }
 
@@ -171,6 +184,117 @@ public final class HookTransformer implements ClassFileTransformer {
         private AdviceAdapter newAdapter(final MethodVisitor mv, final int access, final String name, final String descriptor) {
             return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
             };
+        }
+
+        /**
+         * Injects a cancellable check at method entry. The handler receives
+         * {@code this} (for instance methods) followed by the original method
+         * arguments and returns true to cancel. A cancelled boolean method
+         * returns false; a cancelled void method returns immediately.
+         */
+        private MethodVisitor cancellableGuard(MethodVisitor mv, int access, final String owner,
+                                               String descriptor, final String handler,
+                                               final String handlerDesc, final boolean booleanReturn) {
+            final boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
+            final Object[] locals = frameLocals(owner, isStatic, descriptor);
+            return new MethodVisitor(Opcodes.ASM9, mv) {
+                @Override
+                public void visitCode() {
+                    super.visitCode();
+                    if (!isStatic) {
+                        visitVarInsn(Opcodes.ALOAD, 0);
+                    }
+                    loadArguments(this, descriptor, isStatic ? 0 : 1);
+                    visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, handler, handlerDesc, false);
+                    Label proceed = new Label();
+                    visitJumpInsn(Opcodes.IFEQ, proceed);
+                    if (booleanReturn) {
+                        visitInsn(Opcodes.ICONST_0);
+                        visitInsn(Opcodes.IRETURN);
+                    } else {
+                        visitInsn(Opcodes.RETURN);
+                    }
+                    visitLabel(proceed);
+                    visitFrame(Opcodes.F_NEW, locals.length, locals, 0, new Object[0]);
+                }
+            };
+        }
+
+        private void loadArguments(MethodVisitor visitor, String descriptor, int slot) {
+            int i = 1;
+            while (descriptor.charAt(i) != ')') {
+                char c = descriptor.charAt(i);
+                switch (c) {
+                    case 'Z': case 'B': case 'C': case 'S': case 'I':
+                        visitor.visitVarInsn(Opcodes.ILOAD, slot); slot++; i++; break;
+                    case 'F':
+                        visitor.visitVarInsn(Opcodes.FLOAD, slot); slot++; i++; break;
+                    case 'J':
+                        visitor.visitVarInsn(Opcodes.LLOAD, slot); slot += 2; i++; break;
+                    case 'D':
+                        visitor.visitVarInsn(Opcodes.DLOAD, slot); slot += 2; i++; break;
+                    case 'L': {
+                        int semi = descriptor.indexOf(';', i);
+                        visitor.visitVarInsn(Opcodes.ALOAD, slot); slot++; i = semi + 1; break;
+                    }
+                    case '[': {
+                        int j = i;
+                        while (descriptor.charAt(j) == '[') j++;
+                        if (descriptor.charAt(j) == 'L') {
+                            int semi = descriptor.indexOf(';', j);
+                            i = semi + 1;
+                        } else {
+                            i = j + 1;
+                        }
+                        visitor.visitVarInsn(Opcodes.ALOAD, slot); slot++; break;
+                    }
+                    default:
+                        i++;
+                }
+            }
+        }
+
+        private static Object[] frameLocals(String owner, boolean isStatic, String descriptor) {
+            java.util.List<Object> locals = new ArrayList<Object>();
+            if (!isStatic) {
+                locals.add(owner);
+            }
+            int i = 1;
+            while (descriptor.charAt(i) != ')') {
+                char c = descriptor.charAt(i);
+                switch (c) {
+                    case 'Z': case 'B': case 'C': case 'S': case 'I':
+                        locals.add(Integer.valueOf(Opcodes.INTEGER)); i++; break;
+                    case 'F':
+                        locals.add(Integer.valueOf(Opcodes.FLOAT)); i++; break;
+                    case 'J':
+                        locals.add(Integer.valueOf(Opcodes.LONG)); i++; break;
+                    case 'D':
+                        locals.add(Integer.valueOf(Opcodes.DOUBLE)); i++; break;
+                    case 'L': {
+                        int semi = descriptor.indexOf(';', i);
+                        locals.add(descriptor.substring(i + 1, semi));
+                        i = semi + 1;
+                        break;
+                    }
+                    case '[': {
+                        int j = i;
+                        while (descriptor.charAt(j) == '[') j++;
+                        if (descriptor.charAt(j) == 'L') {
+                            int semi = descriptor.indexOf(';', j);
+                            locals.add(descriptor.substring(i, semi + 1));
+                            i = semi + 1;
+                        } else {
+                            locals.add(descriptor.substring(i, j + 1));
+                            i = j + 1;
+                        }
+                        break;
+                    }
+                    default:
+                        i++;
+                }
+            }
+            return locals.toArray(new Object[locals.size()]);
         }
 
         private MethodVisitor hookAaGame(MethodVisitor mv, int access, String name, String descriptor) {
@@ -409,22 +533,33 @@ public final class HookTransformer implements ClassFileTransformer {
                     }
                 };
             }
+            if ("actionMove".equals(name) && "(II)Z".equals(descriptor)) {
+                addHook("actionMove", descriptor, "onMenuMouseMove");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadThis();
+                        loadArg(0);
+                        loadArg(1);
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onMenuMouseMove", "(Ljava/lang/Object;II)V", false);
+                    }
+                };
+            }
             return mv;
         }
 
         private MethodVisitor hookMenu(MethodVisitor mv, int access, String name, String descriptor) {
-            if (!"actionElement".equals(name) || !"(I)V".equals(descriptor)) {
-                return mv;
+            if ("actionElement".equals(name) && "(I)V".equals(descriptor)) {
+                addHook("actionElement", descriptor, "onMenuElementAction");
+                return cancellableGuard(mv, access, MENU, descriptor,
+                        "onMenuElementAction", "(Ljava/lang/Object;I)Z", false);
             }
-            addHook("actionElement", descriptor, "onMenuElementAction");
-            return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
-                @Override
-                protected void onMethodEnter() {
-                    loadThis();
-                    loadArg(0);
-                    visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onMenuElementAction", "(Ljava/lang/Object;I)V", false);
-                }
-            };
+            if ("actionElementPPM".equals(name) && "(I)V".equals(descriptor)) {
+                addHook("actionElementPPM", descriptor, "onMenuElementRightClick");
+                return cancellableGuard(mv, access, MENU, descriptor,
+                        "onMenuElementRightClick", "(Ljava/lang/Object;I)Z", false);
+            }
+            return mv;
         }
 
         private static final String[][] DIPLOMACY_VOID_ACTIONS = {
@@ -442,8 +577,9 @@ public final class HookTransformer implements ClassFileTransformer {
 
         private MethodVisitor hookDiplomacyManager(MethodVisitor mv, final int access, final String name, final String descriptor) {
             if ("declareWar".equals(name) && "(IIZLjava/util/List;Z)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onDeclareWarBefore");
                 addHook(name, descriptor, "onDeclareWarResult");
-                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                final MethodVisitor resultHook = new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
                     @Override
                     protected void onMethodExit(int opcode) {
                         if (opcode == Opcodes.IRETURN) {
@@ -455,6 +591,8 @@ public final class HookTransformer implements ClassFileTransformer {
                         }
                     }
                 };
+                return cancellableGuard(resultHook, access, DIPLOMACY_MANAGER, descriptor,
+                        "onDeclareWarBefore", "(IIZLjava/util/List;Z)Z", true);
             }
             if ("whitePeace".equals(name) && "(Ljava/lang/String;)Z".equals(descriptor)) {
                 addHook(name, descriptor, "onPeaceResult");
@@ -507,8 +645,9 @@ public final class HookTransformer implements ClassFileTransformer {
 
         private MethodVisitor hookProvince(MethodVisitor mv, final int access, final String name, final String descriptor) {
             if ("addBuildingConstruction".equals(name) && "(II)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onBuildingQueueBefore");
                 addHook(name, descriptor, "onBuildingQueuedResult");
-                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                final MethodVisitor resultHook = new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
                     @Override
                     protected void onMethodExit(int opcode) {
                         if (opcode == Opcodes.IRETURN) {
@@ -520,6 +659,8 @@ public final class HookTransformer implements ClassFileTransformer {
                         }
                     }
                 };
+                return cancellableGuard(resultHook, access, PROVINCE, descriptor,
+                        "onBuildingQueueBefore", "(Ljava/lang/Object;II)Z", true);
             }
             if ("addNewBuilding".equals(name)
                     && "(Laoc/kingdoms/lukasz/map/province/ProvinceConstructedBuilding;)V".equals(descriptor)) {
@@ -533,14 +674,149 @@ public final class HookTransformer implements ClassFileTransformer {
                     }
                 };
             }
+            if ("cancelBuildingConstruction".equals(name) && "(III)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onBuildingCanceledResult");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.IRETURN) {
+                            dup();
+                            loadThis();
+                            loadArg(0);
+                            loadArg(1);
+                            loadArg(2);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onBuildingCanceledResult",
+                                    "(ILjava/lang/Object;III)V", false);
+                        }
+                    }
+                };
+            }
+            if ("destroyBuilding".equals(name) && "(II)V".equals(descriptor)) {
+                addHook(name, descriptor, "onBuildingDestroyed");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.RETURN) {
+                            loadThis();
+                            loadArg(0);
+                            loadArg(1);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onBuildingDestroyed", "(Ljava/lang/Object;II)V", false);
+                        }
+                    }
+                };
+            }
+            if ("setCivID_RemoveOldAddNewToCiv".equals(name) && "(I)V".equals(descriptor)) {
+                addHook(name, descriptor, "onProvinceOwnerBefore");
+                return cancellableGuard(mv, access, PROVINCE, descriptor,
+                        "onProvinceOwnerBefore", "(Ljava/lang/Object;I)Z", false);
+            }
+            if ("setOccupiedByCivID".equals(name) && "(I)V".equals(descriptor)) {
+                addHook(name, descriptor, "onProvinceControllerChange");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadThis();
+                        loadArg(0);
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onProvinceControllerChange", "(Ljava/lang/Object;I)V", false);
+                    }
+                };
+            }
+            if ("startBattle".equals(name) && "()V".equals(descriptor)) {
+                addHook(name, descriptor, "onBattleStart");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadThis();
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onBattleStart", "(Ljava/lang/Object;)V", false);
+                    }
+                };
+            }
+            if ("updateArmy_BattleSummary".equals(name) && "(Ljava/lang/String;)V".equals(descriptor)) {
+                addHook(name, descriptor, "onBattleEnded");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.RETURN) {
+                            loadThis();
+                            loadArg(0);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onBattleEnded", "(Ljava/lang/Object;Ljava/lang/String;)V", false);
+                        }
+                    }
+                };
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookProvinceData4(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("setIsUnderSiege_Just".equals(name) && "(Z)V".equals(descriptor)) {
+                addHook(name, descriptor, "onSiegeStatus");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadThis();
+                        loadArg(0);
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onSiegeStatus", "(Ljava/lang/Object;Z)V", false);
+                    }
+                };
+            }
+            if ("setSiegeProgress".equals(name) && "(F)V".equals(descriptor)) {
+                addHook(name, descriptor, "onSiegeProgress");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.RETURN) {
+                            loadThis();
+                            loadArg(0);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onSiegeProgress", "(Ljava/lang/Object;F)V", false);
+                        }
+                    }
+                };
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookLawsManager(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("adoptReform".equals(name) && "(III)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onLawAdoptedResult");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.IRETURN) {
+                            dup();
+                            loadArg(0);
+                            loadArg(1);
+                            loadArg(2);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onLawAdoptedResult", "(IIII)V", false);
+                        }
+                    }
+                };
+            }
+            return mv;
+        }
+
+        private MethodVisitor hookEventsManager(MethodVisitor mv, final int access, final String name, final String descriptor) {
+            if ("takeEventDecision".equals(name) && "(IIII)V".equals(descriptor)) {
+                addHook(name, descriptor, "onEventDecision");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodEnter() {
+                        loadArg(0);
+                        loadArg(1);
+                        loadArg(2);
+                        loadArg(3);
+                        visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onEventDecision", "(IIII)V", false);
+                    }
+                };
+            }
             return mv;
         }
 
         private MethodVisitor hookCivilization(MethodVisitor mv, final int access, final String name, final String descriptor) {
             if ("recruitArmy".equals(name)
                     && "(Laoc/kingdoms/lukasz/map/army/ArmyRecruit;)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onRecruitBefore");
                 addHook(name, descriptor, "onRecruitQueuedResult");
-                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                final MethodVisitor resultHook = new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
                     @Override
                     protected void onMethodExit(int opcode) {
                         if (opcode == Opcodes.IRETURN) {
@@ -551,10 +827,13 @@ public final class HookTransformer implements ClassFileTransformer {
                         }
                     }
                 };
+                return cancellableGuard(resultHook, access, CIVILIZATION, descriptor,
+                        "onRecruitBefore", "(Ljava/lang/Object;Ljava/lang/Object;)Z", true);
             }
             if ("newMove".equals(name) && "(IILjava/lang/String;IZ)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onArmyMoveBefore");
                 addHook(name, descriptor, "onArmyMoveOrderedResult");
-                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                final MethodVisitor resultHook = new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
                     @Override
                     protected void onMethodExit(int opcode) {
                         if (opcode == Opcodes.IRETURN) {
@@ -567,6 +846,62 @@ public final class HookTransformer implements ClassFileTransformer {
                             loadArg(4);
                             visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onArmyMoveOrderedResult",
                                     "(ILjava/lang/Object;IILjava/lang/String;II)V", false);
+                        }
+                    }
+                };
+                return cancellableGuard(resultHook, access, CIVILIZATION, descriptor,
+                        "onArmyMoveBefore", "(Ljava/lang/Object;IILjava/lang/String;II)Z", true);
+            }
+            if ("takeLoan".equals(name) && "()Z".equals(descriptor)) {
+                addHook(name, descriptor, "onLoanTakenResult");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.IRETURN) {
+                            dup();
+                            loadThis();
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onLoanTakenResult", "(ILjava/lang/Object;)V", false);
+                        }
+                    }
+                };
+            }
+            if ("repayLoan".equals(name) && "(I)Z".equals(descriptor)) {
+                addHook(name, descriptor, "onLoanRepaidResult");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.IRETURN) {
+                            dup();
+                            loadThis();
+                            loadArg(0);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onLoanRepaidResult", "(ILjava/lang/Object;I)V", false);
+                        }
+                    }
+                };
+            }
+            if ("setTechnologyResearched".equals(name) && "(IZ)V".equals(descriptor)) {
+                addHook(name, descriptor, "onTechnologyResearched");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.RETURN) {
+                            loadThis();
+                            loadArg(0);
+                            loadArg(1);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onTechnologyResearched", "(Ljava/lang/Object;II)V", false);
+                        }
+                    }
+                };
+            }
+            if ("setActiveTechResearch".equals(name) && "(I)V".equals(descriptor)) {
+                addHook(name, descriptor, "onResearchChanged");
+                return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                    @Override
+                    protected void onMethodExit(int opcode) {
+                        if (opcode == Opcodes.RETURN) {
+                            loadThis();
+                            loadArg(0);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onResearchChanged", "(Ljava/lang/Object;I)V", false);
                         }
                     }
                 };

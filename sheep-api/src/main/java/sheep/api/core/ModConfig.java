@@ -80,14 +80,29 @@ public final class ModConfig {
         return this;
     }
 
+    /**
+     * Saves the config as pretty JSON. Throws {@link IllegalStateException} on
+     * I/O failure instead of silently losing data.
+     */
     public ModConfig save() {
         try {
             if (file.getParent() != null) {
                 Files.createDirectories(file.getParent());
             }
             Files.write(file, Json.stringify(data, true).getBytes(StandardCharsets.UTF_8));
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            throw new IllegalStateException("Unable to save config " + file + ": " + e.getMessage(), e);
         }
         return this;
+    }
+
+    /** Like {@link #save()} but returns false instead of throwing. */
+    public boolean trySave() {
+        try {
+            save();
+            return true;
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 }

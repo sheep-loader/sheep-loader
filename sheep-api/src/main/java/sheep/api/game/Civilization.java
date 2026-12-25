@@ -11,7 +11,7 @@ public final class Civilization {
     private static final String GAME = "aoc.kingdoms.lukasz.jakowski.Game";
     private final Object raw;
 
-    private Civilization(Object raw) {
+    Civilization(Object raw) {
         this.raw = raw;
     }
 
@@ -29,17 +29,38 @@ public final class Civilization {
     }
 
     public static List<Civilization> all() {
-        List<?> civs = GameReflect.staticList(GameReflect.cls(GAME), "lCivs");
-        if (civs == null) {
-            return Collections.emptyList();
+        return WorldCache.civilizations();
+    }
+
+    /** Finds the first living (or existing) civilization with the given tag (case-insensitive). */
+    public static Civilization findByTag(String tag) {
+        if (tag == null) {
+            return null;
         }
-        List<Civilization> out = new ArrayList<Civilization>();
-        for (Object raw : civs) {
-            if (raw != null) {
-                out.add(new Civilization(raw));
+        for (Civilization c : all()) {
+            if (c.isAlive() && tag.equalsIgnoreCase(c.tag())) {
+                return c;
             }
         }
-        return out;
+        for (Civilization c : all()) {
+            if (tag.equalsIgnoreCase(c.tag())) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    /** Finds the first civilization with the given display name (case-insensitive). */
+    public static Civilization findByName(String name) {
+        if (name == null) {
+            return null;
+        }
+        for (Civilization c : all()) {
+            if (name.equalsIgnoreCase(c.name())) {
+                return c;
+            }
+        }
+        return null;
     }
 
     public static Civilization player() {
@@ -194,6 +215,84 @@ public final class Civilization {
 
     public Economy economy() {
         return Economy.of(id());
+    }
+
+    // ------------------------------------------------------------------
+    // Technology / loans / war weariness (0.7.0)
+    // ------------------------------------------------------------------
+
+    public int researchedTechnologyCount() {
+        Object v = GameReflect.call(raw, "getResearchedTechnologies", new Class<?>[0]);
+        if (v instanceof Number) return ((Number) v).intValue();
+        Object list = GameReflect.instanceField(raw, "lTechResearched");
+        if (list instanceof List) {
+            int n = 0;
+            for (Object item : (List<?>) list) {
+                if (Boolean.TRUE.equals(item)) n++;
+            }
+            return n;
+        }
+        return 0;
+    }
+
+    public boolean hasTechnology(int techId) {
+        Object v = GameReflect.call(raw, "getTechResearched", new Class<?>[]{int.class}, techId);
+        if (v instanceof Boolean) return (Boolean) v;
+        Object list = GameReflect.instanceField(raw, "lTechResearched");
+        return list instanceof List && techId >= 0 && techId < ((List<?>) list).size()
+                && Boolean.TRUE.equals(((List<?>) list).get(techId));
+    }
+
+    public int activeResearchId() {
+        Object v = GameReflect.call(raw, "getActiveTechResearch", new Class<?>[0]);
+        if (v instanceof Number) return ((Number) v).intValue();
+        return GameReflect.intField(raw, "iAlternativeTechResearch", -1);
+    }
+
+    public float researchProgress(int techId) {
+        Object v = GameReflect.call(raw, "getResearchProgress", new Class<?>[]{int.class}, techId);
+        return v instanceof Number ? ((Number) v).floatValue() : 0F;
+    }
+
+    public int researchLevel() {
+        Object v = GameReflect.call(raw, "getResearchLevel", new Class<?>[0]);
+        return v instanceof Number ? ((Number) v).intValue() : 0;
+    }
+
+    public float warWeariness() {
+        Object v = GameReflect.call(raw, "getWarWeariness", new Class<?>[0]);
+        return v instanceof Number ? ((Number) v).floatValue() : 0F;
+    }
+
+    public float loansCost() {
+        return GameReflect.floatField(raw, "fLoansCost", 0F);
+    }
+
+    public int loanCount() {
+        Object list = GameReflect.instanceField(raw, "loans");
+        if (list instanceof List) {
+            return ((List<?>) list).size();
+        }
+        return GameReflect.intField(raw, "iLoansSize", 0);
+    }
+
+    public List<LoanInfo> loans() {
+        Object list = GameReflect.instanceField(raw, "loans");
+        if (!(list instanceof List)) {
+            return Collections.emptyList();
+        }
+        List<LoanInfo> out = new ArrayList<LoanInfo>();
+        for (Object item : (List<?>) list) {
+            if (item != null) {
+                out.add(new LoanInfo(item));
+            }
+        }
+        return out;
+    }
+
+    public LoanInfo loan(int index) {
+        List<LoanInfo> all = loans();
+        return index >= 0 && index < all.size() ? all.get(index) : null;
     }
 
     // ------------------------------------------------------------------

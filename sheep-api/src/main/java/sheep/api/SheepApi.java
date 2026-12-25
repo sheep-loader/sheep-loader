@@ -29,7 +29,7 @@ import java.util.List;
  * mod initializer has run (before the game window starts).
  */
 public final class SheepApi {
-    public static final String API_VERSION = "0.6.1";
+    public static final String API_VERSION = "0.7.0";
     private static volatile SheepApiRuntime runtime;
 
     private SheepApi() {
@@ -55,12 +55,52 @@ public final class SheepApi {
         return require().schedulerInternal();
     }
 
+    /**
+     * Configuration directory of the {@code sheep.api} mod itself. For your own
+     * mod use {@link #configDir(String)} / {@link #config(String, String)} or
+     * the per-mod {@code LoaderContext.configDir()}.
+     */
     public static Path configDir() {
         return require().context().configDir();
     }
 
+    /**
+     * Per-mod configuration directory: {@code sheep-mod/.sheep/config/<modId>}.
+     * The mod id is validated against path traversal.
+     */
+    public static Path configDir(String modId) {
+        validateModId(modId);
+        return require().context().loader().sheepHome().resolve(".sheep").resolve("config").resolve(modId);
+    }
+
+    /**
+     * Loads a JSON config from {@code sheep.api}'s own config directory. Kept
+     * for backwards compatibility; mods should use {@link #config(String, String)}.
+     */
     public static ModConfig config(String fileName) {
         return ModConfig.load(configDir(), fileName);
+    }
+
+    /** Loads a JSON config from the given mod's isolated config directory. */
+    public static ModConfig config(String modId, String fileName) {
+        if (fileName == null || fileName.trim().isEmpty()) {
+            throw new IllegalArgumentException("config fileName is required");
+        }
+        return ModConfig.load(configDir(modId), fileName);
+    }
+
+    private static void validateModId(String modId) {
+        if (modId == null || modId.trim().isEmpty()) {
+            throw new IllegalArgumentException("mod id is required");
+        }
+        if (modId.indexOf('/') >= 0 || modId.indexOf('\\') >= 0 || modId.contains("..")) {
+            throw new IllegalArgumentException("invalid mod id: " + modId);
+        }
+    }
+
+    /** True when the current thread is the game main/render thread. */
+    public static boolean isMainThread() {
+        return require().context().isMainThread();
     }
 
     public static String modId() {

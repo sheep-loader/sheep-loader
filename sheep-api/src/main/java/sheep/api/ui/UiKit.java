@@ -182,6 +182,94 @@ public final class UiKit {
         return id;
     }
 
+    /**
+     * Shows a modal confirm dialog with OK and Cancel buttons. Returns the overlay id.
+     * Must be called on the main thread; callbacks run on the main thread.
+     */
+    public String showConfirmDialog(String title, String message, String okText, String cancelText,
+                                    final Runnable onOk, final Runnable onCancel) {
+        final Ui ui = sheep.api.ui.impl.UiRuntime.ui();
+        final String id = "sheep.ui.dialog." + DIALOG_IDS.incrementAndGet();
+        ui.addOverlay(id, UiLayer.MODAL, new UiOverlay() {
+            @Override
+            public Actor createActor(final UiContext ctx) {
+                Table root = new Table(ctx.kit().skin());
+                root.setFillParent(true);
+                root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0f, 0f, 0f, 0.55f)));
+                Table panel = ctx.kit().panel();
+                Label heading = ctx.kit().title(title == null ? "" : title);
+                heading.setColor(ctx.theme().accent);
+                panel.add(heading).padBottom(10f).row();
+                panel.add(ctx.kit().label(message == null ? "" : message)).padBottom(16f).row();
+                Table buttons = new Table(ctx.kit().skin());
+                buttons.add(ctx.kit().button(okText == null ? "OK" : okText, new Runnable() {
+                    @Override
+                    public void run() {
+                        ui.removeOverlay(id);
+                        if (onOk != null) onOk.run();
+                    }
+                })).width(160f).height(46f).padRight(8f);
+                buttons.add(ctx.kit().button(cancelText == null ? "Cancel" : cancelText, new Runnable() {
+                    @Override
+                    public void run() {
+                        ui.removeOverlay(id);
+                        if (onCancel != null) onCancel.run();
+                    }
+                })).width(160f).height(46f);
+                panel.add(buttons).right().row();
+                root.add(panel).width(560f);
+                return root;
+            }
+        });
+        return id;
+    }
+
+    /**
+     * Shows a modal single-line text input dialog. {@code onSubmit} receives the
+     * entered text when OK is pressed. Returns the overlay id.
+     */
+    public String showInputDialog(String title, String message, String initialText, String hint,
+                                  String okText, final java.util.function.Consumer<String> onSubmit) {
+        final Ui ui = sheep.api.ui.impl.UiRuntime.ui();
+        final String id = "sheep.ui.dialog." + DIALOG_IDS.incrementAndGet();
+        ui.addOverlay(id, UiLayer.MODAL, new UiOverlay() {
+            @Override
+            public Actor createActor(final UiContext ctx) {
+                Table root = new Table(ctx.kit().skin());
+                root.setFillParent(true);
+                root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0f, 0f, 0f, 0.55f)));
+                Table panel = ctx.kit().panel();
+                Label heading = ctx.kit().title(title == null ? "" : title);
+                heading.setColor(ctx.theme().accent);
+                panel.add(heading).padBottom(10f).row();
+                if (message != null && !message.isEmpty()) {
+                    panel.add(ctx.kit().label(message)).padBottom(10f).row();
+                }
+                final TextField field = ctx.kit().textField(initialText == null ? "" : initialText, hint);
+                panel.add(field).width(460f).height(48f).padBottom(14f).row();
+                Table buttons = new Table(ctx.kit().skin());
+                buttons.add(ctx.kit().button(okText == null ? "OK" : okText, new Runnable() {
+                    @Override
+                    public void run() {
+                        String value = field.getText();
+                        ui.removeOverlay(id);
+                        if (onSubmit != null) onSubmit.accept(value);
+                    }
+                })).width(160f).height(46f).padRight(8f);
+                buttons.add(ctx.kit().button("Cancel", new Runnable() {
+                    @Override
+                    public void run() {
+                        ui.removeOverlay(id);
+                    }
+                })).width(160f).height(46f);
+                panel.add(buttons).right().row();
+                root.add(panel).width(600f);
+                return root;
+            }
+        });
+        return id;
+    }
+
     public Color color(float r, float g, float b, float a) {
         return new Color(r, g, b, a);
     }

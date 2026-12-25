@@ -5,7 +5,7 @@
   "displayName": "Age of History 3 Steam game.jar 2026-12-19",
   "exeSha256": "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d",
   "exeSize": 22480739,
-  "loaderApi": "0.6.1",
+  "loaderApi": "0.7.0",
   "classHashes": {
     "aoc/kingdoms/lukasz/jakowski/AA_Game": "66adeb8d309ae01279f7d459b3cfbc42eb3f967265e3b1f24f3bf51e5f55dcf2",
     "aoc/kingdoms/lukasz/jakowski/FileManager": "a22f420f69ce64f5cfeadc386cae859ecf2261fa95e7a8fdb6456e7c89d9fc77",
@@ -19,7 +19,10 @@
     "aoc/kingdoms/lukasz/map/province/Province": "d1b7f9ae3510ac0b83bc1eb9384a1ae7fa7de9250e8fb2f3f75b4482d59d82c0",
     "aoc/kingdoms/lukasz/map/civilization/Civilization": "0f8841e1b0098a65f4f3b98758dafa5a0eff866d9113c275c1b23b493de83d0a",
     "aoc/kingdoms/lukasz/map/map/MapScenarios": "e0e4ce615cc5ef100bc3b6bf1a35317ee127156bce194acdbff97c27f292d96d",
-    "aoc/kingdoms/lukasz/menus/NewGame/NewGame": "36f0301f9f12145c5e3c99d57a68aea1bd69224b1e0e745ed3b29c8ecfa748ac"
+    "aoc/kingdoms/lukasz/menus/NewGame/NewGame": "36f0301f9f12145c5e3c99d57a68aea1bd69224b1e0e745ed3b29c8ecfa748ac",
+    "aoc/kingdoms/lukasz/map/province/data/ProvinceData4": "a3eedfb0dbf7d78d85a481aff0349459de9ef5c766e72feb5a53e9f8c108e5cb",
+    "aoc/kingdoms/lukasz/map/LawsManager": "d246ebbddae16c6db3b21c3cee6fabebd7cab5055fba3cbacb47e0ad1feb91b9",
+    "aoc/kingdoms/lukasz/events/EventsManager": "2ca395e45b492b874559e0026efee891abfe61814a20ffd075208e438eb7963d"
   },
   "hooks": [
     {
@@ -335,6 +338,186 @@
       "desc": "(IILjava/lang/String;IZ)Z",
       "at": "RETURN",
       "handler": "onArmyMoveOrderedResult",
+      "required": false
+    },
+    {
+      "id": "event.war.before",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "declareWar",
+      "desc": "(IIZLjava/util/List;Z)Z",
+      "at": "ENTRY",
+      "handler": "onDeclareWarBefore",
+      "required": false
+    },
+    {
+      "id": "event.building.queue.before",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "addBuildingConstruction",
+      "desc": "(II)Z",
+      "at": "ENTRY",
+      "handler": "onBuildingQueueBefore",
+      "required": false
+    },
+    {
+      "id": "event.building.canceled",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "cancelBuildingConstruction",
+      "desc": "(III)Z",
+      "at": "RETURN",
+      "handler": "onBuildingCanceledResult",
+      "required": false
+    },
+    {
+      "id": "event.building.destroyed",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "destroyBuilding",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onBuildingDestroyed",
+      "required": false
+    },
+    {
+      "id": "event.recruit.before",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "recruitArmy",
+      "desc": "(Laoc/kingdoms/lukasz/map/army/ArmyRecruit;)Z",
+      "at": "ENTRY",
+      "handler": "onRecruitBefore",
+      "required": false
+    },
+    {
+      "id": "event.army.move.before",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "newMove",
+      "desc": "(IILjava/lang/String;IZ)Z",
+      "at": "ENTRY",
+      "handler": "onArmyMoveBefore",
+      "required": false
+    },
+    {
+      "id": "event.loan.taken",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "takeLoan",
+      "desc": "()Z",
+      "at": "RETURN",
+      "handler": "onLoanTakenResult",
+      "required": false
+    },
+    {
+      "id": "event.loan.repaid",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "repayLoan",
+      "desc": "(I)Z",
+      "at": "RETURN",
+      "handler": "onLoanRepaidResult",
+      "required": false
+    },
+    {
+      "id": "event.technology.researched",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "setTechnologyResearched",
+      "desc": "(IZ)V",
+      "at": "RETURN",
+      "handler": "onTechnologyResearched",
+      "required": false
+    },
+    {
+      "id": "event.research.changed",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "setActiveTechResearch",
+      "desc": "(I)V",
+      "at": "RETURN",
+      "handler": "onResearchChanged",
+      "required": false
+    },
+    {
+      "id": "event.province.owner.before",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "setCivID_RemoveOldAddNewToCiv",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onProvinceOwnerBefore",
+      "required": false
+    },
+    {
+      "id": "event.province.controller.changed",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "setOccupiedByCivID",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onProvinceControllerChange",
+      "required": false
+    },
+    {
+      "id": "event.menu.right_click",
+      "class": "aoc/kingdoms/lukasz/menu/Menu",
+      "method": "actionElementPPM",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onMenuElementRightClick",
+      "required": false
+    },
+    {
+      "id": "event.menu.hover",
+      "class": "aoc/kingdoms/lukasz/menu/MenuManager",
+      "method": "actionMove",
+      "desc": "(II)Z",
+      "at": "ENTRY",
+      "handler": "onMenuMouseMove",
+      "required": false
+    },
+    {
+      "id": "event.battle.started",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "startBattle",
+      "desc": "()V",
+      "at": "ENTRY",
+      "handler": "onBattleStart",
+      "required": false
+    },
+    {
+      "id": "event.battle.ended",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "updateArmy_BattleSummary",
+      "desc": "(Ljava/lang/String;)V",
+      "at": "RETURN",
+      "handler": "onBattleEnded",
+      "required": false
+    },
+    {
+      "id": "event.siege.status",
+      "class": "aoc/kingdoms/lukasz/map/province/data/ProvinceData4",
+      "method": "setIsUnderSiege_Just",
+      "desc": "(Z)V",
+      "at": "ENTRY",
+      "handler": "onSiegeStatus",
+      "required": false
+    },
+    {
+      "id": "event.siege.progress",
+      "class": "aoc/kingdoms/lukasz/map/province/data/ProvinceData4",
+      "method": "setSiegeProgress",
+      "desc": "(F)V",
+      "at": "RETURN",
+      "handler": "onSiegeProgress",
+      "required": false
+    },
+    {
+      "id": "event.law.adopted",
+      "class": "aoc/kingdoms/lukasz/map/LawsManager",
+      "method": "adoptReform",
+      "desc": "(III)Z",
+      "at": "RETURN",
+      "handler": "onLawAdoptedResult",
+      "required": false
+    },
+    {
+      "id": "event.event.decision",
+      "class": "aoc/kingdoms/lukasz/events/EventsManager",
+      "method": "takeEventDecision",
+      "desc": "(IIII)V",
+      "at": "ENTRY",
+      "handler": "onEventDecision",
       "required": false
     }
   ]

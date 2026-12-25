@@ -1,21 +1,23 @@
 package sheep.api.action;
 
+import sheep.api.SheepApi;
 import sheep.api.core.GameReflect;
+import sheep.api.core.SheepApiRuntime;
 import sheep.api.game.Army;
 import sheep.api.game.Civilization;
 import sheep.api.game.Diplomacy;
 import sheep.api.game.Province;
-import sheep.api.raw.Raw;
+import sheep.loader.api.SheepLogger;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.List;
 
 /**
  * Best-effort programmatic actions backed by the game's own methods. All calls
- * must run on the main thread. Return values mirror the game method's result
- * where available; invalid ids or missing methods return false instead of
- * throwing into game code.
+ * must run on the main thread. Every method returns an {@link ActionResult}
+ * with a reason and optional underlying error instead of silently failing.
+ * Invalid ids, missing methods and rejected actions all yield {@code ok=false}.
  */
 public final class Actions {
     public static final Actions INSTANCE = new Actions();
@@ -29,111 +31,236 @@ public final class Actions {
 
     // ---------------- time / flow ----------------
 
-    public boolean setGameSpeed(float speed) {
-        GameReflect.setStaticField(GameReflect.cls(CALENDAR), "GAME_SPEED", Float.valueOf(speed));
-        return true;
+    public ActionResult setGameSpeed(float speed) {
+        ActionResult g = guard("setGameSpeed");
+        if (g != null) return g;
+        if (Float.isNaN(speed) || Float.isInfinite(speed) || speed < 0f) {
+            return fail("setGameSpeed", "speed must be a finite non-negative number");
+        }
+        Class<?> cal = GameReflect.cls(CALENDAR);
+        if (cal == null) return fail("setGameSpeed", "Game_Calendar class not found");
+        float min = GameReflect.floatField(cal, "GAME_SPEED_MIN", Float.NaN);
+        float max = GameReflect.floatField(cal, "GAME_SPEED_MAX", Float.NaN);
+        float applied = speed;
+        if (!Float.isNaN(min) && !Float.isNaN(max) && max > 0f) {
+            applied = Math.max(min, Math.min(max, speed));
+        }
+        if (!GameReflect.setStaticField(cal, "GAME_SPEED", Float.valueOf(applied))) {
+            return fail("setGameSpeed", "unable to set Game_Calendar.GAME_SPEED");
+        }
+        return ActionResult.ok("setGameSpeed") ;
     }
 
-    public boolean pauseGame() {
-        Object thread = GameReflect.staticField(GameReflect.cls(GAME), "gameThread");
-        return thread != null && GameReflect.setInstanceField(thread, "play", Boolean.FALSE);
+    public ActionResult pauseGame() {
+        return setGameThreadPlay("pauseGame", false);
     }
 
-    public boolean resumeGame() {
+    public ActionResult resumeGame() {
+        return setGameThreadPlay("resumeGame", true);
+    }
+
+    private ActionResult setGameThreadPlay(String action, boolean play) {
+        ActionResult g = guard(action);
+        if (g != null) return g;
         Object thread = GameReflect.staticField(GameReflect.cls(GAME), "gameThread");
-        return thread != null && GameReflect.setInstanceField(thread, "play", Boolean.TRUE);
+        if (thread == null) return fail(action, "Game.gameThread is not available");
+        if (!GameReflect.setInstanceField(thread, "play", Boolean.valueOf(play))) {
+            return fail(action, "unable to write GameThread.play");
+        }
+        return ActionResult.ok(action);
     }
 
     // ---------------- economy / province ----------------
 
-    public boolean addGold(int civId, float amount) {
+    public ActionResult addGold(int civId, float amount) {
+        ActionResult g = guard("addGold");
+        if (g != null) return g;
         Civilization c = Civilization.find(civId);
-        if (c == null) return false;
-        c.addGold(amount);
-        return true;
+        if (c == null) return fail("addGold", "unknown civilization " + civId);
+        Object r = GameReflect.call(c.unwrap(), "addGold", new Class<?>[]{float.class}, amount);
+        if (!hasMethod(c.unwrap().getClass(), "addGold", new Class<?>[]{float.class})) {
+            GameReflect.setInstanceField(c.unwrap(), "fGold", Float.valueOf(c.gold() + amount));
+        }
+        return ActionResult.ok("addGold");
     }
 
-    public boolean setGold(int civId, float amount) {
+    public ActionResult setGold(int civId, float amount) {
+        ActionResult g = guard("setGold");
+        if (g != null) return g;
         Civilization c = Civilization.find(civId);
-        if (c == null) return false;
-        c.setGold(amount);
-        return true;
+        if (c == null) return fail("setGold", "unknown civilization " + civId);
+        return addGold(civId, amount - c.gold());
     }
 
-    public boolean addManpower(int civId, double amount) {
+    public ActionResult addManpower(int civId, double amount) {
+        ActionResult g = guard("addManpower");
+        if (g != null) return g;
         Civilization c = Civilization.find(civId);
-        if (c == null) return false;
+        if (c == null) return fail("addManpower", "unknown civilization " + civId);
         c.addManpower(amount);
-        return true;
+        return ActionResult.ok("addManpower");
     }
 
-    public boolean setTaxEfficiency(int provinceId, float value) {
+    public ActionResult setTaxEfficiency(int provinceId, float value) {
+        ActionResult g = guard("setTaxEfficiency");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
+        if (p == null) return fail("setTaxEfficiency", "unknown province " + provinceId);
         p.setTaxEfficiency(value);
-        return true;
+        return ActionResult.ok("setTaxEfficiency");
     }
 
-    public boolean setDevastation(int provinceId, float value) {
+    public ActionResult setDevastation(int provinceId, float value) {
+        ActionResult g = guard("setDevastation");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
+        if (p == null) return fail("setDevastation", "unknown province " + provinceId);
         p.setDevastation(value);
-        return true;
+        return ActionResult.ok("setDevastation");
     }
 
-    public boolean setLoot(int provinceId, float value) {
+    public ActionResult setLoot(int provinceId, float value) {
+        ActionResult g = guard("setLoot");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
+        if (p == null) return fail("setLoot", "unknown province " + provinceId);
         p.setLoot(value);
-        return true;
+        return ActionResult.ok("setLoot");
     }
 
     /** Calls Province.addBuildingConstruction(building, buildingId) on the owning province object. */
-    public boolean addBuildingConstruction(int provinceId, int building, int buildingId) {
+    public ActionResult addBuildingConstruction(int provinceId, int building, int buildingId) {
+        ActionResult g = guard("addBuildingConstruction");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
-        Object raw = p.unwrapProvince();
-        Object result = GameReflect.call(raw, "addBuildingConstruction",
+        if (p == null) return fail("addBuildingConstruction", "unknown province " + provinceId);
+        return invokeBool("addBuildingConstruction", p.unwrapProvince(), "addBuildingConstruction",
                 new Class<?>[]{int.class, int.class}, building, buildingId);
-        return result instanceof Boolean && (Boolean) result;
     }
 
     // ---------------- diplomacy ----------------
 
-    public boolean declareWar(int attackerCivId, int defenderCivId) {
-        return callVoid(DIPLOMACY_MANAGER, "declareWar", new Class<?>[]{int.class, int.class}, attackerCivId, defenderCivId);
+    public ActionResult declareWar(int attackerCivId, int defenderCivId) {
+        ActionResult g = guard("declareWar");
+        if (g != null) return g;
+        if (attackerCivId == defenderCivId) return fail("declareWar", "a civilization cannot declare war on itself");
+        ActionResult v = requireCivs("declareWar", attackerCivId, defenderCivId);
+        if (v != null) return v;
+        return invokeVoidStatic("declareWar", DIPLOMACY_MANAGER, "declareWar",
+                new Class<?>[]{int.class, int.class}, attackerCivId, defenderCivId);
     }
 
-    public boolean makePeace(String warKey) {
-        return boolStatic(DIPLOMACY_MANAGER, "whitePeace", new Class<?>[]{String.class}, warKey);
+    public ActionResult makePeace(String warKey) {
+        ActionResult g = guard("makePeace");
+        if (g != null) return g;
+        if (warKey == null || warKey.trim().isEmpty()) return fail("makePeace", "warKey is required");
+        return invokeBoolStatic("makePeace", DIPLOMACY_MANAGER, "whitePeace",
+                new Class<?>[]{String.class}, warKey);
     }
 
-    public boolean addAlliance(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "addAlliance", new Class<?>[]{int.class, int.class}, civA, civB);
+    public ActionResult addAlliance(int civA, int civB) {
+        return diplomacyVoid("addAlliance", "addAlliance", civA, civB);
     }
 
-    public boolean removeAlliance(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "removeAlliance", new Class<?>[]{int.class, int.class}, civA, civB);
+    public ActionResult removeAlliance(int civA, int civB) {
+        return diplomacyVoid("removeAlliance", "removeAlliance", civA, civB);
     }
 
-    public boolean addTruce(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "addTruce", new Class<?>[]{int.class, int.class}, civA, civB);
+    public ActionResult addTruce(int civA, int civB) {
+        return diplomacyVoid("addTruce", "addTruce", civA, civB);
     }
 
-    public boolean addNonAggressionPact(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "addNonAggressionPact", new Class<?>[]{int.class, int.class}, civA, civB);
+    public ActionResult addNonAggressionPact(int civA, int civB) {
+        return diplomacyVoid("addNonAggressionPact", "addNonAggressionPact", civA, civB);
     }
 
-    public boolean addMilitaryAccess(int civA, int civB) {
-        return boolStatic(DIPLOMACY_MANAGER, "addMilitaryAccess", new Class<?>[]{int.class, int.class}, civA, civB);
+    public ActionResult addMilitaryAccess(int civA, int civB) {
+        ActionResult g = guard("addMilitaryAccess");
+        if (g != null) return g;
+        ActionResult v = requireCivs("addMilitaryAccess", civA, civB);
+        if (v != null) return v;
+        return invokeBoolStatic("addMilitaryAccess", DIPLOMACY_MANAGER, "addMilitaryAccess",
+                new Class<?>[]{int.class, int.class}, civA, civB);
     }
 
-    public boolean addGuarantee(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "addGuarantee", new Class<?>[]{int.class, int.class}, civA, civB);
+    public ActionResult addGuarantee(int civA, int civB) {
+        return diplomacyVoid("addGuarantee", "addGuarantee", civA, civB);
     }
 
-    public boolean addVassal(int lordCivId, int vassalCivId) {
-        return callVoid(DIPLOMACY_MANAGER, "addVassal", new Class<?>[]{int.class, int.class}, lordCivId, vassalCivId);
+    public ActionResult addVassal(int lordCivId, int vassalCivId) {
+        if (lordCivId == vassalCivId) return fail("addVassal", "a civilization cannot vassalize itself");
+        return diplomacyVoid("addVassal", "addVassal", lordCivId, vassalCivId);
+    }
+
+    private ActionResult diplomacyVoid(String action, String method, int civA, int civB) {
+        ActionResult g = guard(action);
+        if (g != null) return g;
+        ActionResult v = requireCivs(action, civA, civB);
+        if (v != null) return v;
+        return invokeVoidStatic(action, DIPLOMACY_MANAGER, method,
+                new Class<?>[]{int.class, int.class}, civA, civB);
+    }
+
+    public ActionResult removeTruce(int civA, int civB) {
+        return diplomacyVoid("removeTruce", "removeTruce", civA, civB);
+    }
+
+    public ActionResult removeNonAggressionPact(int civA, int civB) {
+        return diplomacyVoid("removeNonAggressionPact", "removeNonAggressionPact", civA, civB);
+    }
+
+    public ActionResult removeMilitaryAccess(int civA, int civB) {
+        return diplomacyVoid("removeMilitaryAccess", "removeMilitaryAccess", civA, civB);
+    }
+
+    public ActionResult removeGuarantee(int civA, int civB) {
+        return diplomacyVoid("removeGuarantee", "removeGuarantee", civA, civB);
+    }
+
+    public ActionResult removeVassal(int civId) {
+        ActionResult g = guard("removeVassal");
+        if (g != null) return g;
+        if (Civilization.find(civId) == null) return fail("removeVassal", "unknown civilization " + civId);
+        return invokeVoidStatic("removeVassal", DIPLOMACY_MANAGER, "removeVassal",
+                new Class<?>[]{int.class}, civId);
+    }
+
+    public ActionResult setRelation(int civA, int civB, float value) {
+        ActionResult g = guard("setRelation");
+        if (g != null) return g;
+        ActionResult v = requireCivs("setRelation", civA, civB);
+        if (v != null) return v;
+        Diplomacy da = Diplomacy.of(civA);
+        Diplomacy db = Diplomacy.of(civB);
+        if (da == null || db == null) return fail("setRelation", "diplomacy data not available");
+        return invokeVoid("setRelation", da.unwrap(), "setRelation",
+                new Class<?>[]{int.class, int.class, float.class}, civA, civB, value);
+    }
+
+    public ActionResult setVassalTributeLevel(int lordCivId, int vassalCivId, int level) {
+        return vassalSetting("setVassalTributeLevel", "setVassal_TributeLevel",
+                lordCivId, vassalCivId, new Class<?>[]{int.class, int.class}, vassalCivId, level);
+    }
+
+    public ActionResult setVassalManpowerLevel(int lordCivId, int vassalCivId, int level) {
+        return vassalSetting("setVassalManpowerLevel", "setVassal_ManpowerLevel",
+                lordCivId, vassalCivId, new Class<?>[]{int.class, int.class}, vassalCivId, level);
+    }
+
+    public ActionResult setVassalCanDeclareWar(int lordCivId, int vassalCivId, boolean canDeclareWar) {
+        return vassalSetting("setVassalCanDeclareWar", "setVassal_CanDeclareWar",
+                lordCivId, vassalCivId, new Class<?>[]{int.class, boolean.class}, vassalCivId, canDeclareWar);
+    }
+
+    private ActionResult vassalSetting(String action, String method, int lordCivId, int vassalCivId,
+                                       Class<?>[] types, Object... extraArgs) {
+        ActionResult g = guard(action);
+        if (g != null) return g;
+        ActionResult v = requireCivs(action, lordCivId, vassalCivId);
+        if (v != null) return v;
+        Diplomacy d = Diplomacy.of(lordCivId);
+        if (d == null) return fail(action, "diplomacy data not available for " + lordCivId);
+        return invokeVoid(action, d.unwrap(), method, types, extraArgs);
     }
 
     // ---------------- military ----------------
@@ -142,238 +269,324 @@ public final class Actions {
      * Creates an ArmyRecruit via its (provinceId, unitId, armyId, toArmyKey)
      * constructor and calls Civilization.recruitArmy(ArmyRecruit).
      */
-    public boolean recruitArmy(int provinceId, int unitId, int armyId, String toArmyKey) {
+    public ActionResult recruitArmy(int provinceId, int unitId, int armyId, String toArmyKey) {
+        ActionResult g = guard("recruitArmy");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
+        if (p == null) return fail("recruitArmy", "unknown province " + provinceId);
         Civilization civ = Civilization.find(p.ownerCivId());
-        if (civ == null) return false;
-        Object recruit = null;
+        if (civ == null) return fail("recruitArmy", "province owner civilization not found");
+        Object recruit;
         try {
             Class<?> cls = GameReflect.cls("aoc.kingdoms.lukasz.map.army.ArmyRecruit");
-            if (cls == null) return false;
+            if (cls == null) return fail("recruitArmy", "ArmyRecruit class not found");
             Constructor<?> ctor = cls.getConstructor(int.class, int.class, int.class, String.class);
             ctor.setAccessible(true);
             recruit = ctor.newInstance(provinceId, unitId, armyId, toArmyKey == null ? "" : toArmyKey);
         } catch (Throwable t) {
-            return false;
+            return fail("recruitArmy", "unable to construct ArmyRecruit: " + rootMessage(t), t);
         }
-        Object result = GameReflect.call(civ.unwrap(), "recruitArmy",
+        return invokeBool("recruitArmy", civ.unwrap(), "recruitArmy",
                 new Class<?>[]{recruit.getClass()}, recruit);
-        return result instanceof Boolean && (Boolean) result;
     }
 
     /**
-     * Calls Civilization.newMove(fromProvinceId, toProvinceId, armyKey, arg4, arg5).
-     * arg4 is the game's army-move mode/parameter and arg5 the boolean flag from
-     * the original 5-argument signature; pass 0/false when unsure.
+     * Calls Civilization.newMove(fromProvinceId, toProvinceId, armyKey, arg4, bool arg5).
      */
-    public boolean moveArmy(int civId, int fromProvinceId, int toProvinceId, String armyKey, int arg4, boolean arg5) {
+    public ActionResult moveArmy(int civId, int fromProvinceId, int toProvinceId, String armyKey, int arg4, boolean arg5) {
+        ActionResult g = guard("moveArmy");
+        if (g != null) return g;
         Civilization civ = Civilization.find(civId);
-        if (civ == null || armyKey == null) return false;
-        Object result = GameReflect.call(civ.unwrap(), "newMove",
+        if (civ == null) return fail("moveArmy", "unknown civilization " + civId);
+        if (Province.find(fromProvinceId) == null) return fail("moveArmy", "unknown province " + fromProvinceId);
+        if (Province.find(toProvinceId) == null) return fail("moveArmy", "unknown province " + toProvinceId);
+        if (armyKey == null || armyKey.isEmpty()) return fail("moveArmy", "armyKey is required");
+        return invokeBool("moveArmy", civ.unwrap(), "newMove",
                 new Class<?>[]{int.class, int.class, String.class, int.class, boolean.class},
                 fromProvinceId, toProvinceId, armyKey, arg4, arg5);
-        return result instanceof Boolean && (Boolean) result;
     }
 
-    public boolean moveArmy(String armyKey, int toProvinceId) {
-        for (Army a : Army.all()) {
-            if (a.key().equals(armyKey)) {
-                return moveArmy(a.civId(), a.provinceId(), toProvinceId, armyKey, 0, false);
-            }
-        }
-        return false;
+    public ActionResult moveArmy(String armyKey, int toProvinceId) {
+        Army army = Army.findByKey(armyKey);
+        if (army == null) return fail("moveArmy", "army not found: " + armyKey);
+        return moveArmy(army.civId(), army.provinceId(), toProvinceId, armyKey, 0, false);
     }
 
-    // ---------------- province / diplomacy / military (reflection escape wrappers) ----------------
+    public ActionResult disbandArmy(String armyKey) {
+        ActionResult g = guard("disbandArmy");
+        if (g != null) return g;
+        Army a = Army.findByKey(armyKey);
+        if (a == null) return fail("disbandArmy", "army not found: " + armyKey);
+        Province p = Province.find(a.provinceId());
+        if (p == null) return fail("disbandArmy", "army province not found: " + a.provinceId());
+        return invokeVoid("disbandArmy", p.unwrapProvince(), "removeArmy",
+                new Class<?>[]{String.class}, armyKey);
+    }
 
-    /** Changes province ownership via the game's own ownership-change method when present. */
-    public boolean setProvinceOwner(int provinceId, int civId) {
+    public ActionResult cancelAllRecruits(int civId) {
+        ActionResult g = guard("cancelAllRecruits");
+        if (g != null) return g;
+        Civilization c = Civilization.find(civId);
+        if (c == null) return fail("cancelAllRecruits", "unknown civilization " + civId);
+        return invokeVoid("cancelAllRecruits", c.unwrap(), "cancelRecruitArmy_All", new Class<?>[0]);
+    }
+
+    // ---------------- province / ownership / government ----------------
+
+    public ActionResult setProvinceOwner(int provinceId, int civId) {
+        ActionResult g = guard("setProvinceOwner");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
-        try {
-            Object raw = p.unwrapProvince();
-            if (GameReflect.resolveMethod(raw.getClass(), "setCivID_RemoveOldAddNewToCiv", new Object[]{Integer.valueOf(civId)}) != null) {
-                Raw.call(raw, "setCivID_RemoveOldAddNewToCiv", Integer.valueOf(civId));
-                return true;
-            }
-            if (GameReflect.resolveMethod(raw.getClass(), "setCivID", new Object[]{Integer.valueOf(civId)}) != null) {
-                Raw.call(raw, "setCivID", Integer.valueOf(civId));
-                return true;
-            }
-        } catch (Throwable ignored) {
+        if (p == null) return fail("setProvinceOwner", "unknown province " + provinceId);
+        if (Civilization.find(civId) == null) return fail("setProvinceOwner", "unknown civilization " + civId);
+        Object raw = p.unwrapProvince();
+        Method m = GameReflect.findMethod(raw.getClass(), "setCivID_RemoveOldAddNewToCiv", new Class<?>[]{int.class});
+        if (m == null) {
+            m = GameReflect.findMethod(raw.getClass(), "setCivID", new Class<?>[]{int.class});
         }
-        return false;
+        if (m == null) return fail("setProvinceOwner", "no ownership-change method on Province");
+        return invokeResolved("setProvinceOwner", m, raw, civId);
     }
 
-    public boolean setProvinceController(int provinceId, int civId) {
+    public ActionResult setProvinceController(int provinceId, int civId) {
+        ActionResult g = guard("setProvinceController");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
-        try {
-            Raw.call(p.unwrapProvince(), "setOccupiedByCivID", Integer.valueOf(civId));
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
+        if (p == null) return fail("setProvinceController", "unknown province " + provinceId);
+        if (Civilization.find(civId) == null) return fail("setProvinceController", "unknown civilization " + civId);
+        return invokeVoid("setProvinceController", p.unwrapProvince(), "setOccupiedByCivID",
+                new Class<?>[]{int.class}, civId);
     }
 
-    public boolean setWasteland(int provinceId, int level) {
+    public ActionResult setWasteland(int provinceId, int level) {
+        ActionResult g = guard("setWasteland");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
-        try {
-            Raw.call(p.unwrapProvince(), "setWasteland", Integer.valueOf(level));
-            return true;
-        } catch (Throwable ignored) {
-            try {
-                List<?> data = Raw.listStatic(Raw.GAME, "lProvincesData");
-                if (data != null && provinceId >= 0 && provinceId < data.size()) {
-                    Raw.call(data.get(provinceId), "setWastelandLevel", Integer.valueOf(level));
-                    return true;
-                }
-            } catch (Throwable ignored2) {
-            }
-            return false;
-        }
+        if (p == null) return fail("setWasteland", "unknown province " + provinceId);
+        return invokeVoid("setWasteland", p.unwrapProvince(), "setWasteland",
+                new Class<?>[]{int.class}, level);
     }
 
-    public boolean cancelBuildingConstruction(int provinceId, int arg1, int building, int buildingId) {
+    public ActionResult cancelBuildingConstruction(int provinceId, int arg1, int building, int buildingId) {
+        ActionResult g = guard("cancelBuildingConstruction");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
-        Object r = GameReflect.call(p.unwrapProvince(), "cancelBuildingConstruction",
+        if (p == null) return fail("cancelBuildingConstruction", "unknown province " + provinceId);
+        return invokeBool("cancelBuildingConstruction", p.unwrapProvince(), "cancelBuildingConstruction",
                 new Class<?>[]{int.class, int.class, int.class}, arg1, building, buildingId);
-        return r instanceof Boolean && (Boolean) r;
     }
 
-    public boolean completeBuilding(int provinceId, int building, int buildingId) {
+    public ActionResult completeBuilding(int provinceId, int building, int buildingId) {
+        ActionResult g = guard("completeBuilding");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
+        if (p == null) return fail("completeBuilding", "unknown province " + provinceId);
+        Object constructed;
         try {
-            Object constructed = Raw.create("aoc.kingdoms.lukasz.map.province.ProvinceConstructedBuilding",
+            constructed = sheep.api.raw.Raw.create("aoc.kingdoms.lukasz.map.province.ProvinceConstructedBuilding",
                     Integer.valueOf(building), Integer.valueOf(buildingId));
-            Raw.call(p.unwrapProvince(), "addNewBuilding", constructed);
-            return true;
         } catch (Throwable t) {
-            return false;
+            return fail("completeBuilding", "unable to construct building: " + rootMessage(t), t);
         }
+        return invokeVoid("completeBuilding", p.unwrapProvince(), "addNewBuilding",
+                new Class<?>[]{constructed.getClass()}, constructed);
     }
 
-    public boolean destroyBuilding(int provinceId, int building, int buildingId) {
+    public ActionResult destroyBuilding(int provinceId, int building, int buildingId) {
+        ActionResult g = guard("destroyBuilding");
+        if (g != null) return g;
         Province p = Province.find(provinceId);
-        if (p == null) return false;
-        try {
-            Raw.call(p.unwrapProvince(), "destroyBuilding", Integer.valueOf(building), Integer.valueOf(buildingId));
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
+        if (p == null) return fail("destroyBuilding", "unknown province " + provinceId);
+        return invokeVoid("destroyBuilding", p.unwrapProvince(), "destroyBuilding",
+                new Class<?>[]{int.class, int.class}, building, buildingId);
     }
 
-    public boolean setRelation(int civA, int civB, float value) {
-        try {
-            Civilization a = Civilization.find(civA);
-            Civilization b = Civilization.find(civB);
-            if (a == null || b == null) return false;
-            Object da = GameReflect.instanceField(a.unwrap(), "diplomacy");
-            Object db = GameReflect.instanceField(b.unwrap(), "diplomacy");
-            if (da == null || db == null) return false;
-            Raw.call(da, "setRelation", Integer.valueOf(civA), Integer.valueOf(civB), Float.valueOf(value));
-            Raw.call(db, "setRelation", Integer.valueOf(civB), Integer.valueOf(civA), Float.valueOf(value));
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    public boolean removeTruce(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "removeTruce", new Class<?>[]{int.class, int.class}, civA, civB);
-    }
-
-    public boolean removeNonAggressionPact(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "removeNonAggressionPact", new Class<?>[]{int.class, int.class}, civA, civB);
-    }
-
-    public boolean removeMilitaryAccess(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "removeMilitaryAccess", new Class<?>[]{int.class, int.class}, civA, civB);
-    }
-
-    public boolean removeGuarantee(int civA, int civB) {
-        return callVoid(DIPLOMACY_MANAGER, "removeGuarantee", new Class<?>[]{int.class, int.class}, civA, civB);
-    }
-
-    public boolean removeVassal(int civId) {
-        return callVoid(DIPLOMACY_MANAGER, "removeVassal", new Class<?>[]{int.class}, civId);
-    }
-
-    public boolean moveCapital(int civId, int provinceId) {
+    public ActionResult moveCapital(int civId, int provinceId) {
+        ActionResult g = guard("moveCapital");
+        if (g != null) return g;
         Civilization c = Civilization.find(civId);
-        if (c == null) return false;
-        Object v = GameReflect.call(c.unwrap(), "moveCapital", new Class<?>[]{int.class}, provinceId);
-        return v instanceof Boolean && (Boolean) v;
+        if (c == null) return fail("moveCapital", "unknown civilization " + civId);
+        if (Province.find(provinceId) == null) return fail("moveCapital", "unknown province " + provinceId);
+        return invokeBool("moveCapital", c.unwrap(), "moveCapital", new Class<?>[]{int.class}, provinceId);
     }
 
-    public boolean disbandArmy(String armyKey) {
-        if (armyKey == null) return false;
-        for (Army a : Army.all()) {
-            if (armyKey.equals(a.key())) {
-                try {
-                    Province p = Province.find(a.provinceId());
-                    if (p == null) return false;
-                    Raw.call(p.unwrapProvince(), "removeArmy", armyKey);
-                    return true;
-                } catch (Throwable t) {
-                    return false;
-                }
-            }
+    public ActionResult setGovernmentId(int civId, int governmentId) {
+        ActionResult g = guard("setGovernmentId");
+        if (g != null) return g;
+        Civilization c = Civilization.find(civId);
+        if (c == null) return fail("setGovernmentId", "unknown civilization " + civId);
+        if (!GameReflect.setInstanceField(c.unwrap(), "iIdeologyID", Integer.valueOf(governmentId))) {
+            return fail("setGovernmentId", "unable to write iIdeologyID");
         }
-        return false;
+        return ActionResult.ok("setGovernmentId");
     }
 
-    public boolean cancelAllRecruits(int civId) {
+    public ActionResult setStabilityLost(int civId, float value) {
+        ActionResult g = guard("setStabilityLost");
+        if (g != null) return g;
         Civilization c = Civilization.find(civId);
-        if (c == null) return false;
-        Object r = GameReflect.call(c.unwrap(), "cancelRecruitArmy_All", new Class<?>[0]);
-        // void method returns null on success and also on missing method; verify method exists
-        return GameReflect.resolveMethod(c.unwrap().getClass(), "cancelRecruitArmy_All", new Object[0]) != null;
-    }
-
-    public boolean advanceDays(int days) {
-        try {
-            Raw.callStatic(Raw.CALENDAR, "nextDays", Integer.valueOf(days));
-            return true;
-        } catch (Throwable t) {
-            return false;
+        if (c == null) return fail("setStabilityLost", "unknown civilization " + civId);
+        if (!GameReflect.setInstanceField(c.unwrap(), "civStability_LostFrom100", Float.valueOf(value))) {
+            return fail("setStabilityLost", "unable to write civStability_LostFrom100");
         }
+        return ActionResult.ok("setStabilityLost");
     }
 
-    public boolean setGovernmentId(int civId, int governmentId) {
+    // ---------------- technology / loans / war weariness ----------------
+
+    public ActionResult setActiveResearch(int civId, int techId) {
+        ActionResult g = guard("setActiveResearch");
+        if (g != null) return g;
         Civilization c = Civilization.find(civId);
-        if (c == null) return false;
-        return GameReflect.setInstanceField(c.unwrap(), "iIdeologyID", Integer.valueOf(governmentId));
+        if (c == null) return fail("setActiveResearch", "unknown civilization " + civId);
+        return invokeVoid("setActiveResearch", c.unwrap(), "setActiveTechResearch",
+                new Class<?>[]{int.class}, techId);
     }
 
-    public boolean setStabilityLost(int civId, float value) {
+    public ActionResult takeLoan(int civId) {
+        ActionResult g = guard("takeLoan");
+        if (g != null) return g;
         Civilization c = Civilization.find(civId);
-        if (c == null) return false;
-        return GameReflect.setInstanceField(c.unwrap(), "civStability_LostFrom100", Float.valueOf(value));
+        if (c == null) return fail("takeLoan", "unknown civilization " + civId);
+        return invokeBool("takeLoan", c.unwrap(), "takeLoan", new Class<?>[0]);
+    }
+
+    public ActionResult repayLoan(int civId, int loanIndex) {
+        ActionResult g = guard("repayLoan");
+        if (g != null) return g;
+        Civilization c = Civilization.find(civId);
+        if (c == null) return fail("repayLoan", "unknown civilization " + civId);
+        if (loanIndex < 0 || loanIndex >= c.loanCount()) {
+            return fail("repayLoan", "loan index out of range: " + loanIndex);
+        }
+        return invokeBool("repayLoan", c.unwrap(), "repayLoan", new Class<?>[]{int.class}, loanIndex);
+    }
+
+    public ActionResult setWarWeariness(int civId, float value) {
+        ActionResult g = guard("setWarWeariness");
+        if (g != null) return g;
+        Civilization c = Civilization.find(civId);
+        if (c == null) return fail("setWarWeariness", "unknown civilization " + civId);
+        return invokeVoid("setWarWeariness", c.unwrap(), "setWarWeariness",
+                new Class<?>[]{float.class}, value);
+    }
+
+    public ActionResult advanceDays(int days) {
+        ActionResult g = guard("advanceDays");
+        if (g != null) return g;
+        if (days <= 0) return fail("advanceDays", "days must be > 0");
+        return invokeVoidStatic("advanceDays", CALENDAR, "nextDays", new Class<?>[]{int.class}, days);
     }
 
     // ---------------- helpers ----------------
 
-    private static boolean callVoid(String clsName, String method, Class<?>[] types, Object... args) {
-        Object target = GameReflect.cls(clsName);
-        if (target == null) return false;
+    private static ActionResult guard(String action) {
+        SheepApiRuntime rt = SheepApiRuntime.get();
+        if (rt != null && !rt.context().isMainThread()) {
+            return fail(action, "must be called on the game main thread");
+        }
+        return null;
+    }
+
+    private static ActionResult requireCivs(String action, int civA, int civB) {
+        if (civA == civB) return fail(action, "both civilization ids are identical");
+        if (Civilization.find(civA) == null) return fail(action, "unknown civilization " + civA);
+        if (Civilization.find(civB) == null) return fail(action, "unknown civilization " + civB);
+        return null;
+    }
+
+    private static boolean hasMethod(Class<?> cls, String name, Class<?>[] types) {
+        return GameReflect.findMethod(cls, name, types) != null;
+    }
+
+    private static ActionResult invokeVoidStatic(String action, String clsName, String method,
+                                                 Class<?>[] types, Object... args) {
+        Class<?> cls = GameReflect.cls(clsName);
+        if (cls == null) return fail(action, "class not found: " + clsName);
+        Method m = GameReflect.findMethod(cls, method, types);
+        if (m == null) return fail(action, "game method not found: " + clsName + "." + method);
+        return invokeResolved(action, m, null, args);
+    }
+
+    private static ActionResult invokeBoolStatic(String action, String clsName, String method,
+                                                 Class<?>[] types, Object... args) {
+        Class<?> cls = GameReflect.cls(clsName);
+        if (cls == null) return fail(action, "class not found: " + clsName);
+        Method m = GameReflect.findMethod(cls, method, types);
+        if (m == null) return fail(action, "game method not found: " + clsName + "." + method);
+        return invokeResolvedBool(action, m, null, args);
+    }
+
+    private static ActionResult invokeVoid(String action, Object target, String method,
+                                           Class<?>[] types, Object... args) {
+        if (target == null) return fail(action, "target is null");
+        Method m = GameReflect.findMethod(target.getClass(), method, types);
+        if (m == null) return fail(action, "game method not found: " + target.getClass().getSimpleName() + "." + method);
+        return invokeResolved(action, m, target, args);
+    }
+
+    private static ActionResult invokeBool(String action, Object target, String method,
+                                           Class<?>[] types, Object... args) {
+        if (target == null) return fail(action, "target is null");
+        Method m = GameReflect.findMethod(target.getClass(), method, types);
+        if (m == null) return fail(action, "game method not found: " + target.getClass().getSimpleName() + "." + method);
+        return invokeResolvedBool(action, m, target, args);
+    }
+
+    private static ActionResult invokeResolved(String action, Method m, Object target, Object... args) {
         try {
-            Method m = ((Class<?>) target).getDeclaredMethod(method, types);
             m.setAccessible(true);
-            m.invoke(null, args);
-            return true;
+            Object receiver = java.lang.reflect.Modifier.isStatic(m.getModifiers()) ? null : target;
+            m.invoke(receiver, args);
+            return ActionResult.ok(action);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            return fail(action, "game method threw " + cause.getClass().getSimpleName() + ": " + cause.getMessage(), cause);
         } catch (Throwable t) {
-            return false;
+            return fail(action, "invocation failed: " + t, t);
         }
     }
 
-    private static boolean boolStatic(String clsName, String method, Class<?>[] types, Object... args) {
-        Object v = GameReflect.callStatic(GameReflect.cls(clsName), method, types, args);
-        return v instanceof Boolean && (Boolean) v;
+    private static ActionResult invokeResolvedBool(String action, Method m, Object target, Object... args) {
+        try {
+            m.setAccessible(true);
+            Object receiver = java.lang.reflect.Modifier.isStatic(m.getModifiers()) ? null : target;
+            Object result = m.invoke(receiver, args);
+            if (result instanceof Boolean && (Boolean) result) {
+                return ActionResult.ok(action);
+            }
+            if (result instanceof Boolean) {
+                return fail(action, "game rejected action");
+            }
+            return fail(action, "game method did not return boolean");
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            return fail(action, "game method threw " + cause.getClass().getSimpleName() + ": " + cause.getMessage(), cause);
+        } catch (Throwable t) {
+            return fail(action, "invocation failed: " + t, t);
+        }
+    }
+
+    private static ActionResult fail(String action, String reason) {
+        return fail(action, reason, null);
+    }
+
+    private static ActionResult fail(String action, String reason, Throwable error) {
+        SheepApiRuntime rt = SheepApiRuntime.get();
+        if (rt != null) {
+            SheepLogger log = rt.context().logger();
+            if (log != null) {
+                log.warn("Action " + action + " failed: " + reason);
+            }
+        }
+        return ActionResult.failure(action, reason, error);
+    }
+
+    private static String rootMessage(Throwable t) {
+        Throwable cur = t;
+        while (cur.getCause() != null && cur.getCause() != cur) {
+            cur = cur.getCause();
+        }
+        return cur.getMessage() == null ? cur.getClass().getSimpleName() : cur.getMessage();
     }
 }

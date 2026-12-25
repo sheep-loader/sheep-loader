@@ -3,6 +3,7 @@ package sheep.api.core;
 import sheep.api.SheepApi;
 import sheep.api.event.*;
 import sheep.api.game.Calendar;
+import sheep.api.game.WorldCache;
 import sheep.api.ui.ScreenId;
 import sheep.api.ui.impl.NativeBridge;
 import sheep.api.ui.impl.UiRuntime;
@@ -22,13 +23,12 @@ public final class SheepApiRuntime {
     private final LoaderContext context;
     private final EventBusImpl events;
     private final Scheduler scheduler;
-    private final long startFrame = 0;
     private long frames;
     private boolean uiInitialized;
 
     private SheepApiRuntime(LoaderContext context) {
         this.context = context;
-        this.events = new EventBusImpl(context.logger());
+        this.events = new EventBusImpl(context.logger(), context);
         this.scheduler = new Scheduler(context);
     }
 
@@ -39,6 +39,7 @@ public final class SheepApiRuntime {
         SheepApiRuntime rt = new SheepApiRuntime(context);
         INSTANCE = rt;
         SheepApi.setRuntime(rt);
+        WorldCache.invalidate();
         context.logger().info("Sheep API " + context.mod().version() + " initializing");
         rt.registerLoaderHooks();
         rt.events.fire(LoaderReadyEvent.INSTANCE);
@@ -58,19 +59,28 @@ public final class SheepApiRuntime {
         GameHooks.on(GameHooks.SCENARIO_LOADED, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt != null) rt.events.fire(new ScenarioLoadedEvent(stringArg(args, 0, "")));
+                if (rt != null) {
+                    WorldCache.invalidate();
+                    rt.events.fire(new ScenarioLoadedEvent(stringArg(args, 0, "")));
+                }
             }
         });
         GameHooks.on(GameHooks.NEW_GAME_STARTED, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt != null) rt.events.fire(new NewGameStartedEvent(stringArg(args, 0, ""), intArg(args, 1, -1)));
+                if (rt != null) {
+                    WorldCache.invalidate();
+                    rt.events.fire(new NewGameStartedEvent(stringArg(args, 0, ""), intArg(args, 1, -1)));
+                }
             }
         });
         GameHooks.on(GameHooks.SAVE_LOADED, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt != null) rt.events.fire(new SaveLoadedEvent(stringArg(args, 0, ""), intArg(args, 1, -1), stringArg(args, 2, "")));
+                if (rt != null) {
+                    WorldCache.invalidate();
+                    rt.events.fire(new SaveLoadedEvent(stringArg(args, 0, ""), intArg(args, 1, -1), stringArg(args, 2, "")));
+                }
             }
         });
         GameHooks.on(GameHooks.TURN_BEFORE, new GameHooks.Listener() {
@@ -102,13 +112,19 @@ public final class SheepApiRuntime {
         GameHooks.on(GameHooks.LOAD_BEFORE, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt != null) rt.events.fire(new LoadGameEvent(true));
+                if (rt != null) {
+                    WorldCache.invalidate();
+                    rt.events.fire(new LoadGameEvent(true));
+                }
             }
         });
         GameHooks.on(GameHooks.LOAD_AFTER, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt != null) rt.events.fire(new LoadGameEvent(false));
+                if (rt != null) {
+                    WorldCache.invalidate();
+                    rt.events.fire(new LoadGameEvent(false));
+                }
             }
         });
         GameHooks.on(GameHooks.MENU_VIEW_CHANGED, new GameHooks.Listener() {
@@ -127,12 +143,43 @@ public final class SheepApiRuntime {
                 }
             }
         });
-        GameHooks.on(GameHooks.MENU_ELEMENT_CLICK, new GameHooks.Listener() {
+        // Click: cancellable; typed listeners can veto the native action.
+        GameHooks.onCancellable(GameHooks.MENU_ELEMENT_CLICK, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                NativeElementClickEvent event = new NativeElementClickEvent(arg(args, 0), arg(args, 2), intArg(args, 1, -1),
+                        stringArg(args, 3, ""), stringArg(args, 4, ""));
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
+        GameHooks.onCancellable(GameHooks.MENU_ELEMENT_RIGHT_CLICK, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                NativeElementRightClickEvent event = new NativeElementRightClickEvent(arg(args, 0), arg(args, 2),
+                        intArg(args, 1, -1), stringArg(args, 3, ""), stringArg(args, 4, ""));
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
+        GameHooks.on(GameHooks.MENU_ELEMENT_HOVER, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt == null) return;
-                rt.events.fire(new NativeElementClickEvent(arg(args, 0), arg(args, 2), intArg(args, 1, -1),
-                        stringArg(args, 3, ""), stringArg(args, 4, "")));
+                if (rt != null) {
+                    rt.events.fire(new NativeElementHoverEvent(arg(args, 0), arg(args, 1),
+                            stringArg(args, 2, ""), stringArg(args, 3, "")));
+                }
+            }
+        });
+        GameHooks.onCancellable(GameHooks.WAR_DECLARE_BEFORE, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                WarDeclareEvent event = new WarDeclareEvent(intArg(args, 0, -1), intArg(args, 1, -1));
+                rt.events.fire(event);
+                return event.isCancelled();
             }
         });
         GameHooks.on(GameHooks.WAR_DECLARED, new GameHooks.Listener() {
@@ -154,6 +201,16 @@ public final class SheepApiRuntime {
                         intArg(args, 1, -1), intArg(args, 2, -1)));
             }
         });
+        GameHooks.onCancellable(GameHooks.BUILDING_QUEUE_BEFORE, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                BuildingQueueEvent event = new BuildingQueueEvent(provinceId(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, -1));
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
         GameHooks.on(GameHooks.BUILDING_QUEUED, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
@@ -169,6 +226,33 @@ public final class SheepApiRuntime {
                         intField(arg(args, 1), "getBuildingID", "buildingID", -1)));
             }
         });
+        GameHooks.on(GameHooks.BUILDING_CANCELED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BuildingCanceledEvent(provinceId(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, -1), intArg(args, 3, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.BUILDING_DESTROYED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BuildingDestroyedEvent(provinceId(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, -1)));
+            }
+        });
+        GameHooks.onCancellable(GameHooks.RECRUIT_BEFORE, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                Object recruit = arg(args, 1);
+                RecruitEvent event = new RecruitEvent(civIdOf(arg(args, 0)),
+                        intField(recruit, "getProvinceID", "provinceID", -1),
+                        intField(recruit, "getUnitID", "unitID", -1),
+                        intField(recruit, "getArmyID", "armyID", -1));
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
         GameHooks.on(GameHooks.RECRUIT_QUEUED, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
@@ -176,6 +260,17 @@ public final class SheepApiRuntime {
                         intField(arg(args, 1), "getProvinceID", "provinceID", -1),
                         intField(arg(args, 1), "getUnitID", "unitID", -1),
                         intField(arg(args, 1), "getArmyID", "armyID", -1)));
+            }
+        });
+        GameHooks.onCancellable(GameHooks.ARMY_MOVE_BEFORE, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                ArmyMoveEvent event = new ArmyMoveEvent(civIdOf(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, -1), stringArg(args, 3, ""),
+                        intArg(args, 4, 0), intArg(args, 5, 0));
+                rt.events.fire(event);
+                return event.isCancelled();
             }
         });
         GameHooks.on(GameHooks.ARMY_MOVE_ORDERED, new GameHooks.Listener() {
@@ -186,6 +281,90 @@ public final class SheepApiRuntime {
                         intArg(args, 4, 0), intArg(args, 5, 0)));
             }
         });
+        GameHooks.on(GameHooks.LOAN_TAKEN, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new LoanTakenEvent(civIdOf(arg(args, 0))));
+            }
+        });
+        GameHooks.on(GameHooks.LOAN_REPAID, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new LoanRepaidEvent(civIdOf(arg(args, 0)), intArg(args, 1, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.TECHNOLOGY_RESEARCHED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new TechnologyResearchedEvent(civIdOf(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, 0) != 0));
+            }
+        });
+        GameHooks.on(GameHooks.RESEARCH_CHANGED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new ResearchChangedEvent(civIdOf(arg(args, 0)), intArg(args, 1, -1)));
+            }
+        });
+        GameHooks.onCancellable(GameHooks.PROVINCE_OWNER_BEFORE, new GameHooks.CancellableListener() {
+            @Override public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return false;
+                ProvinceOwnerChangeEvent event = new ProvinceOwnerChangeEvent(provinceId(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, -1));
+                rt.events.fire(event);
+                return event.isCancelled();
+            }
+        });
+        GameHooks.on(GameHooks.PROVINCE_CONTROLLER_CHANGED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new ProvinceControllerChangedEvent(provinceId(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.BATTLE_STARTED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BattleStartedEvent(provinceId(arg(args, 0))));
+            }
+        });
+        GameHooks.on(GameHooks.BATTLE_ENDED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BattleEndedEvent(provinceId(arg(args, 0)), stringArg(args, 1, "")));
+            }
+        });
+        GameHooks.on(GameHooks.SIEGE_STATUS, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new SiegeStatusEvent(intArg(args, 0, -1),
+                        arg(args, 1) instanceof Boolean && (Boolean) arg(args, 1)));
+            }
+        });
+        GameHooks.on(GameHooks.SIEGE_PROGRESS, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new SiegeProgressEvent(intArg(args, 0, -1), floatArg(args, 1, 0F)));
+            }
+        });
+        GameHooks.on(GameHooks.LAW_ADOPTED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new LawAdoptedEvent(intArg(args, 0, -1), intArg(args, 1, -1), intArg(args, 2, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.EVENT_DECISION, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new EventDecisionEvent(intArg(args, 0, -1), intArg(args, 1, -1),
+                        intArg(args, 2, -1), intArg(args, 3, -1)));
+            }
+        });
+    }
+
+    private static int civIdOf(Object civ) {
+        return intField(civ, "getCivID", "iCivID", -1);
     }
 
     private static ScreenId safeScreen(int viewId) {
@@ -203,6 +382,11 @@ public final class SheepApiRuntime {
     private static int intArg(Object[] args, int index, int fallback) {
         Object v = arg(args, index);
         return v instanceof Number ? ((Number) v).intValue() : fallback;
+    }
+
+    private static float floatArg(Object[] args, int index, float fallback) {
+        Object v = arg(args, index);
+        return v instanceof Number ? ((Number) v).floatValue() : fallback;
     }
 
     private static String stringArg(Object[] args, int index, String fallback) {
@@ -265,6 +449,12 @@ public final class SheepApiRuntime {
         return context;
     }
 
+    /** Monotonic frame counter of the current game launch. */
+    public static long currentFrame() {
+        SheepApiRuntime rt = INSTANCE;
+        return rt == null ? 0L : rt.frames;
+    }
+
     // ------------------------------------------------------------------
     // Mixin callbacks
     // ------------------------------------------------------------------
@@ -275,6 +465,7 @@ public final class SheepApiRuntime {
         if (rt == null) {
             return;
         }
+        WorldCache.invalidate();
         UiRuntime.onGameReady();
         rt.events.fire(GameReadyEvent.INSTANCE);
     }
@@ -286,8 +477,15 @@ public final class SheepApiRuntime {
             return;
         }
         rt.frames++;
+        double delta = 0d;
         try {
-            rt.scheduler.tick();
+            if (com.badlogic.gdx.Gdx.graphics != null) {
+                delta = com.badlogic.gdx.Gdx.graphics.getDeltaTime();
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            rt.scheduler.tick(delta);
         } catch (Throwable t) {
             rt.context.logger().error("Scheduler tick failed", t);
         }
@@ -305,6 +503,11 @@ public final class SheepApiRuntime {
         if (rt == null) {
             return;
         }
+        try {
+            rt.scheduler.clear();
+        } catch (Throwable ignored) {
+        }
+        WorldCache.invalidate();
         try {
             UiRuntime.onShutdown();
         } catch (Throwable ignored) {

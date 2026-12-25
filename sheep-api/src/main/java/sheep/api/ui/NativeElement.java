@@ -112,6 +112,45 @@ public class NativeElement {
         return t == null ? "" : String.valueOf(t);
     }
 
+    /** Text actually drawn by the native element (may differ from getText). */
+    public String textToDraw() {
+        Object t = call("getTextToDraw");
+        return t == null ? "" : String.valueOf(t);
+    }
+
+    public NativeElement setText2(String text) {
+        invoke("setText2", new Class<?>[]{String.class}, text);
+        return this;
+    }
+
+    public int value1() {
+        return intCall("getValue1", 0);
+    }
+
+    public int value2() {
+        return intCall("getValue2", 0);
+    }
+
+    public NativeElement setMin(int min) {
+        invoke("setMin", new Class<?>[]{int.class}, min);
+        return this;
+    }
+
+    public NativeElement setMax(int max) {
+        invoke("setMax", new Class<?>[]{int.class}, max);
+        return this;
+    }
+
+    public NativeElement updateSlider(int value) {
+        invoke("updateSlider", new Class<?>[]{int.class}, value);
+        return this;
+    }
+
+    public NativeElement updateHovered() {
+        invoke("updateHovered", new Class<?>[0]);
+        return this;
+    }
+
     public NativeElement setText(String text) {
         invoke("setText", new Class<?>[]{String.class}, text);
         return this;
@@ -146,6 +185,30 @@ public class NativeElement {
 
     public void rightClick() {
         call("actionElementPPM");
+    }
+
+    protected Object callPublic(String name) {
+        try {
+            Method m = raw.getClass().getMethod(name);
+            m.setAccessible(true);
+            return m.invoke(raw);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    protected int intPublic(String name, int fallback) {
+        Object v = callPublic(name);
+        return v instanceof Number ? ((Number) v).intValue() : fallback;
+    }
+
+    protected void invokePublic(String name, Class<?>[] types, Object... args) {
+        try {
+            Method m = raw.getClass().getMethod(name, types);
+            m.setAccessible(true);
+            m.invoke(raw, args);
+        } catch (Throwable ignored) {
+        }
     }
 
     private int intCall(String name, int fallback) {

@@ -32,10 +32,33 @@ public final class GameHooks {
     public static final String SCENARIO_LOADED = "scenario.loaded";
     public static final String NEW_GAME_STARTED = "newgame.started";
     public static final String SAVE_LOADED = "save.loaded";
+    // 0.7.0: before/cancellable hooks and additional gameplay notifications
+    public static final String WAR_DECLARE_BEFORE = "war.declare.before";
+    public static final String BUILDING_QUEUE_BEFORE = "building.queue.before";
+    public static final String BUILDING_CANCELED = "building.canceled";
+    public static final String BUILDING_DESTROYED = "building.destroyed";
+    public static final String RECRUIT_BEFORE = "recruit.before";
+    public static final String ARMY_MOVE_BEFORE = "army.move.before";
+    public static final String LOAN_TAKEN = "loan.taken";
+    public static final String LOAN_REPAID = "loan.repaid";
+    public static final String TECHNOLOGY_RESEARCHED = "technology.researched";
+    public static final String RESEARCH_CHANGED = "research.changed";
+    public static final String PROVINCE_OWNER_BEFORE = "province.owner.before";
+    public static final String PROVINCE_CONTROLLER_CHANGED = "province.controller.changed";
+    public static final String MENU_ELEMENT_RIGHT_CLICK = "menu.element.right_click";
+    public static final String MENU_ELEMENT_HOVER = "menu.element.hover";
+    public static final String BATTLE_STARTED = "battle.started";
+    public static final String BATTLE_ENDED = "battle.ended";
+    public static final String SIEGE_STATUS = "siege.status";
+    public static final String SIEGE_PROGRESS = "siege.progress";
+    public static final String LAW_ADOPTED = "law.adopted";
+    public static final String EVENT_DECISION = "event.decision";
 
     private static final Map<String, CopyOnWriteArrayList<Listener>> LISTENERS =
             new ConcurrentHashMap<String, CopyOnWriteArrayList<Listener>>();
     private static final CopyOnWriteArrayList<Listener> ANY_LISTENERS = new CopyOnWriteArrayList<Listener>();
+    private static final Map<String, CopyOnWriteArrayList<CancellableListener>> CANCELLABLE_LISTENERS =
+            new ConcurrentHashMap<String, CopyOnWriteArrayList<CancellableListener>>();
 
     /** Optional diagnostics sink wired by the active loader runtime (desktop or Android runtime). */
     public interface Diagnostics {
@@ -60,6 +83,72 @@ public final class GameHooks {
     public interface Subscription extends AutoCloseable {
         @Override
         void close();
+    }
+
+    /**
+     * Listener for a before/cancellable hook. Return {@code true} to cancel the
+     * game action being intercepted. All listeners are consulted even after one
+     * cancels, so every observer sees the event.
+     */
+    public interface CancellableListener {
+        boolean onHookCancellable(String hook, Object[] args);
+    }
+
+    /** Subscribes to a cancellable hook. */
+    public static Subscription onCancellable(String hook, CancellableListener listener) {
+        if (hook == null || hook.isEmpty()) {
+            throw new IllegalArgumentException("hook must not be empty");
+        }
+        if (listener == null) {
+            throw new NullPointerException("listener");
+        }
+        CopyOnWriteArrayList<CancellableListener> list = CANCELLABLE_LISTENERS.get(hook);
+        if (list == null) {
+            CopyOnWriteArrayList<CancellableListener> created = new CopyOnWriteArrayList<CancellableListener>();
+            CopyOnWriteArrayList<CancellableListener> existing = CANCELLABLE_LISTENERS.putIfAbsent(hook, created);
+            list = existing != null ? existing : created;
+        }
+        final CopyOnWriteArrayList<CancellableListener> owner = list;
+        final CancellableListener entry = listener;
+        owner.add(entry);
+        return new Subscription() {
+            @Override
+            public void close() {
+                owner.remove(entry);
+            }
+        };
+    }
+
+    /**
+     * Fires a cancellable hook. Regular listeners are notified first, then
+     * cancellable listeners; returns true when at least one listener cancelled.
+     */
+    public static boolean fireCancellable(String hook, Object... args) {
+        if (hook == null || hook.isEmpty()) {
+            return false;
+        }
+        Object[] safeArgs = args == null ? new Object[0] : args;
+        fire(hook, safeArgs);
+        CopyOnWriteArrayList<CancellableListener> cancellables = CANCELLABLE_LISTENERS.get(hook);
+        if (cancellables == null || cancellables.isEmpty()) {
+            return false;
+        }
+        Diagnostics sink = diagnostics;
+        boolean cancelled = false;
+        for (CancellableListener listener : cancellables) {
+            try {
+                if (listener.onHookCancellable(hook, safeArgs)) {
+                    cancelled = true;
+                }
+            } catch (Throwable t) {
+                if (sink != null) {
+                    sink.error("Cancellable hook listener failed for " + hook + ": " + t, t);
+                } else {
+                    System.err.println("[sheep] Cancellable hook listener failed for " + hook + ": " + t);
+                }
+            }
+        }
+        return cancelled;
     }
 
     public static Subscription on(String hook, Listener listener) {
@@ -162,8 +251,14 @@ public final class GameHooks {
         return list == null ? 0 : list.size();
     }
 
+    public static int cancellableListenerCount(String hook) {
+        CopyOnWriteArrayList<CancellableListener> list = hook == null ? null : CANCELLABLE_LISTENERS.get(hook);
+        return list == null ? 0 : list.size();
+    }
+
     public static void clear() {
         LISTENERS.clear();
         ANY_LISTENERS.clear();
+        CANCELLABLE_LISTENERS.clear();
     }
 }

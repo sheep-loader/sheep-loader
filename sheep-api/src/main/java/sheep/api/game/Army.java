@@ -11,7 +11,7 @@ public final class Army {
     private static final String GAME = "aoc.kingdoms.lukasz.jakowski.Game";
     private final Object raw;
 
-    private Army(Object raw) {
+    Army(Object raw) {
         this.raw = raw;
     }
 
@@ -24,26 +24,20 @@ public final class Army {
     }
 
     public static List<Army> all() {
-        List<Army> out = new ArrayList<Army>();
-        List<?> provinces = GameReflect.staticList(GameReflect.cls(GAME), "lProvinces");
-        if (provinces == null) {
-            return out;
+        return WorldCache.armies();
+    }
+
+    /** Finds an army by its game key, or null. */
+    public static Army findByKey(String key) {
+        if (key == null) {
+            return null;
         }
-        for (int i = 0; i < provinces.size(); i++) {
-            Object province = provinces.get(i);
-            if (province == null) {
-                continue;
-            }
-            Object sizeObj = GameReflect.call(province, "getArmySize", new Class<?>[0]);
-            int size = sizeObj instanceof Number ? ((Number) sizeObj).intValue() : 0;
-            for (int j = 0; j < size; j++) {
-                Object raw = GameReflect.call(province, "getArmy", new Class<?>[]{int.class}, j);
-                if (raw != null) {
-                    out.add(new Army(raw));
-                }
+        for (Army a : all()) {
+            if (key.equals(a.key())) {
+                return a;
             }
         }
-        return out;
+        return null;
     }
 
     public static List<Army> inProvince(int provinceId) {

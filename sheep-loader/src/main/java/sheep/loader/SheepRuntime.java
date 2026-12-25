@@ -545,6 +545,10 @@ public final class SheepRuntime {
         log.close();
     }
 
+    public boolean onMainThread() {
+        return Thread.currentThread() == mainThread;
+    }
+
     public void runOnMainThread(Runnable task) {
         if (task == null) {
             throw new NullPointerException("task");
