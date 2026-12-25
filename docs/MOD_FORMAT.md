@@ -1,5 +1,7 @@
 # Mod 格式（0.8.5）
 
+
+> `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），与 `lib/`、`patches/`、`lang/` 一样不参与 overlay 覆盖。
 ## 1. 包形式
 
 `sheep-mod/` 的直接子项中，以下两种会被识别为 mod：

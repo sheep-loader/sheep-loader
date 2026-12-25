@@ -199,7 +199,8 @@ public final class SheepCli {
                     Path rel = modDir.relativize(dir);
                     if (rel.getNameCount() == 1) {
                         String top = rel.getFileName().toString();
-                        if (top.startsWith(".") || "lib".equals(top) || "patches".equals(top) || "lang".equals(top)) {
+                        if (top.startsWith(".") || "lib".equals(top) || "patches".equals(top)
+                                || "lang".equals(top) || "scripts".equals(top)) {
                             return java.nio.file.FileVisitResult.SKIP_SUBTREE;
                         }
                     }
@@ -231,8 +232,8 @@ public final class SheepCli {
                 }
                 String n = e.getName();
                 if ("mod.json".equals(n) || n.startsWith("META-INF/") || n.startsWith("lib/")
-                        || n.startsWith("patches/") || n.startsWith("lang/") || n.endsWith(".class")
-                        || n.endsWith(".mixins.json")) {
+                        || n.startsWith("patches/") || n.startsWith("lang/") || n.startsWith("scripts/")
+                        || n.endsWith(".class") || n.endsWith(".mixins.json")) {
                     continue;
                 }
                 count++;
