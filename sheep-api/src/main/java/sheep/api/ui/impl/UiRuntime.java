@@ -1,6 +1,7 @@
 package sheep.api.ui.impl;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.InputProcessor;
 import com.badlogic.gdx.graphics.Color;
@@ -24,6 +25,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.ui.Window;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import sheep.api.SheepApi;
 import sheep.api.core.Scheduler;
 import sheep.api.core.SheepApiRuntime;
 import sheep.api.ui.FontManager;
@@ -42,6 +44,7 @@ import sheep.api.ui.UiOverlay;
 import sheep.api.ui.UiScreen;
 import sheep.api.ui.UiScreenFactory;
 import sheep.api.ui.UiTheme;
+import sheep.loader.api.ModInfo;
 
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -143,10 +146,11 @@ public final class UiRuntime {
         InputProcessor previousInput;
         InputMultiplexer installedMultiplexer;
 
-        // 0.7.1: key bindings, main-menu toolbar, mod settings, dialogs
+        // 0.8.0: key bindings, main-menu toolbar, mod settings, dialogs
         static final String TOOLBAR_OVERLAY_ID = "sheep.ui.main_menu_toolbar";
         static final String SETTINGS_HUB_ID = "sheep.ui.settings.hub";
         static final String SETTINGS_PAGE_ID = "sheep.ui.settings.page";
+        static final String MOD_MANAGER_OVERLAY_ID = "sheep.ui.modmanager";
         final Map<String, KeyBindingEntry> keyBindings = new LinkedHashMap<String, KeyBindingEntry>();
         final Map<String, MenuButtonEntry> menuButtons = new LinkedHashMap<String, MenuButtonEntry>();
         final Map<String, SettingsEntry> settingsEntries = new LinkedHashMap<String, SettingsEntry>();
@@ -155,7 +159,7 @@ public final class UiRuntime {
         boolean toolbarRebuilding;
 
         // ------------------------------------------------------------------
-        // Key bindings / main-menu toolbar / mod settings (0.7.1)
+        // Key bindings / main-menu toolbar / mod settings (0.8.0)
         // ------------------------------------------------------------------
 
         private static final class KeyBindingEntry {
@@ -339,9 +343,6 @@ public final class UiRuntime {
                     removeOverlay(TOOLBAR_OVERLAY_ID);
                 }
                 toolbarActor = null;
-                if (menuButtons.isEmpty() && settingsEntries.isEmpty()) {
-                    return;
-                }
                 addOverlay(TOOLBAR_OVERLAY_ID, UiLayer.WINDOW, new UiOverlay() {
                     @Override
                     public Actor createActor(final UiContext ctx) {
@@ -349,7 +350,10 @@ public final class UiRuntime {
                         root.setFillParent(true);
                         root.bottom().left().pad(24f);
                         Table panel = ctx.kit().panel();
-                        panel.add(ctx.kit().mutedLabel("Sheep Mods")).left().padBottom(4f).row();
+                        panel.add(ctx.kit().mutedLabel("Sheep")).left().padBottom(4f).row();
+                        panel.add(ctx.kit().button("Mod Manager", new Runnable() {
+                            @Override public void run() { openModManager(); }
+                        })).width(320f).height(44f).padBottom(4f).row();
                         for (final MenuButtonEntry b : new java.util.ArrayList<MenuButtonEntry>(menuButtons.values())) {
                             panel.add(ctx.kit().button(b.label, b.onClick)).width(320f).height(44f).padBottom(4f).row();
                         }
@@ -458,6 +462,112 @@ public final class UiRuntime {
                     }
                 }
             });
+        }
+
+        // ------------------------------------------------------------------
+        // Built-in in-game mod manager (0.8.0)
+        // ------------------------------------------------------------------
+
+        @Override
+        public void openModManager() {
+            removeOverlay(MOD_MANAGER_OVERLAY_ID);
+            addOverlay(MOD_MANAGER_OVERLAY_ID, UiLayer.MODAL, new UiOverlay() {
+                @Override
+                public Actor createActor(final UiContext ctx) {
+                    return buildModManagerActor(ctx);
+                }
+            });
+        }
+
+        @Override
+        public void closeModManager() {
+            removeOverlay(MOD_MANAGER_OVERLAY_ID);
+        }
+
+        @Override
+        public boolean isModManagerOpen() {
+            return overlays.containsKey(MOD_MANAGER_OVERLAY_ID);
+        }
+
+        private void refreshModManagerSoon() {
+            Scheduler scheduler = SheepApiRuntime.schedulerInternal();
+            if (scheduler != null) {
+                scheduler.runLater(0L, new Runnable() {
+                    @Override public void run() { openModManager(); }
+                });
+            } else {
+                openModManager();
+            }
+        }
+
+        private Actor buildModManagerActor(final UiContext ctx) {
+            final java.nio.file.Path sheepHome = SheepApi.sheepHome();
+            java.util.List<ModInfo> loadedMods = SheepApi.mods();
+            Set<String> loadedIds = new LinkedHashSet<String>();
+            for (ModInfo info : loadedMods) loadedIds.add(info.id());
+            java.util.List<ModManagerData.InstalledMod> installed = ModManagerData.scan(sheepHome, loadedIds);
+
+            Table root = new Table(ctx.kit().skin());
+            root.setFillParent(true);
+            root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0.02f, 0.03f, 0.05f, 0.94f)));
+            Table panel = ctx.kit().panel();
+            panel.top().left();
+            Label title = ctx.kit().title("Sheep Mod Manager");
+            title.setColor(ctx.theme().accent);
+            panel.add(title).left().padBottom(6f).row();
+            panel.add(ctx.kit().mutedLabel("Loader " + SheepApi.loaderVersion() + "  |  API " + SheepApi.API_VERSION
+                    + "  |  adapter " + SheepApi.adapterId())).left().row();
+            panel.add(ctx.kit().mutedLabel("sheep-mod: " + sheepHome)).left().padBottom(4f).row();
+            panel.add(ctx.kit().mutedLabel("Toggle mods for the next launch (saved to sheep-mod/config.json); sheep.api stays enabled. F10 opens this panel."))
+                    .left().padBottom(8f).row();
+
+            Table list = new Table(ctx.kit().skin());
+            list.top().left();
+            if (installed.isEmpty()) {
+                list.add(ctx.kit().mutedLabel("No mods found in sheep-mod/.")).left().row();
+            }
+            for (final ModManagerData.InstalledMod mod : installed) {
+                final boolean apiMod = "sheep.api".equals(mod.id);
+                CheckBox cb = ctx.kit().checkBox("", !mod.disabled, new java.util.function.Consumer<Boolean>() {
+                    @Override public void accept(Boolean checked) {
+                        if (apiMod) return;
+                        try {
+                            ModManagerData.setDisabled(sheepHome, mod.id, !Boolean.TRUE.equals(checked));
+                            refreshModManagerSoon();
+                        } catch (Throwable t) {
+                            if (Gdx.app != null) Gdx.app.error("[sheep-ui]", "Failed to update config.json", t);
+                        }
+                    }
+                });
+                cb.setDisabled(apiMod);
+                list.add(cb).width(36f).padRight(4f);
+                String state = mod.loaded ? "loaded" : (mod.disabled ? "disabled" : "enabled");
+                String line = mod.id + "  v" + mod.version + "  —  " + mod.name + "  [" + state + "]  <" + mod.source + ">";
+                list.add(ctx.kit().label(line)).left().padBottom(2f).row();
+            }
+            ScrollPane modScroll = new ScrollPane(list, ctx.kit().skin());
+            modScroll.setFadeScrollBars(false);
+            modScroll.setScrollingDisabled(true, false);
+            panel.add(modScroll).width(1380f).height(330f).left().row();
+
+            panel.add(ctx.kit().mutedLabel("Recent log (latest.log)")).left().padTop(10f).padBottom(2f).row();
+            Label logLabel = ctx.kit().mutedLabel(ModManagerData.readLogTail(sheepHome, 18));
+            ScrollPane logScroll = new ScrollPane(logLabel, ctx.kit().skin());
+            logScroll.setFadeScrollBars(false);
+            logScroll.setScrollingDisabled(true, false);
+            panel.add(logScroll).width(1380f).height(170f).left().row();
+
+            Table buttons = new Table(ctx.kit().skin());
+            buttons.add(ctx.kit().button("Refresh", new Runnable() {
+                @Override public void run() { refreshModManagerSoon(); }
+            })).width(180f).height(44f).padRight(8f);
+            buttons.add(ctx.kit().button("Close", new Runnable() {
+                @Override public void run() { closeModManager(); }
+            })).width(180f).height(44f);
+            panel.add(buttons).padTop(10f).left().row();
+
+            root.add(panel).width(1460f);
+            return root;
         }
 
         // ------------------------------------------------------------------
@@ -891,6 +1001,12 @@ public final class UiRuntime {
                 Gdx.input.setInputProcessor(uiInput);
             }
             initialized = true;
+            bind("sheep.builtin.modManager", Input.Keys.F10, new Runnable() {
+                @Override public void run() { openModManager(); }
+            });
+            if (!overlays.containsKey(TOOLBAR_OVERLAY_ID)) {
+                rebuildMenuToolbar();
+            }
         }
 
         boolean hasModal() {

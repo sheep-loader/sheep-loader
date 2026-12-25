@@ -29,7 +29,7 @@ import java.util.List;
  * mod initializer has run (before the game window starts).
  */
 public final class SheepApi {
-    public static final String API_VERSION = "0.7.1";
+    public static final String API_VERSION = "0.8.0";
     private static volatile SheepApiRuntime runtime;
 
     private SheepApi() {
@@ -121,6 +121,11 @@ public final class SheepApi {
 
     public static Path gameRoot() {
         return require().context().loader().gameRoot();
+    }
+
+    /** Mod root directory (usually {@code <gameDir>/sheep-mod}). */
+    public static Path sheepHome() {
+        return require().context().loader().sheepHome();
     }
 
     /** Read-only access to game date/time values. */

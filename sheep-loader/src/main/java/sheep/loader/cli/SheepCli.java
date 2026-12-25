@@ -355,6 +355,62 @@ public final class SheepCli {
         }
     }
 
+    /**
+     * Dry-run overlay check: resolves every overlay/patch/language target,
+     * reports mod resolution errors, unresolved targets and targets with
+     * contributions from multiple mods (load-order conflicts).
+     */
+    public static int preflight(Path gameDir, PrintStream out) {
+        try {
+            Path root = gameDir.toAbsolutePath().normalize();
+            OverlayContext ctx = buildOverlayContext(root);
+            int problems = 0;
+            java.util.List<String> conflicts = new ArrayList<String>();
+            out.println("Sheep preflight for " + root);
+            out.println("Adapter: " + ctx.adapter.adapterId);
+            out.println("Mods enabled: " + ctx.resolution.ordered.size());
+            if (!ctx.resolution.errors.isEmpty()) {
+                out.println("Mod resolution problems (" + ctx.resolution.errors.size() + "):");
+                for (Map.Entry<String, String> e : ctx.resolution.errors.entrySet()) {
+                    out.println("  [problem] " + e.getKey() + ": " + e.getValue());
+                    problems++;
+                }
+            }
+            Set<String> paths = ctx.overlay.overlayPaths();
+            for (String path : paths) {
+                OverlayEngine.ResolvedFile resolved = ctx.overlay.resolve(path);
+                if (resolved == null) {
+                    out.println("  [problem] unresolved overlay target: " + path);
+                    problems++;
+                }
+                List<String> contributors = ctx.overlay.describeContributors(path);
+                if (contributors.size() > 1) {
+                    conflicts.add(path);
+                }
+            }
+            out.println("Overlay targets: " + paths.size() + " (patch=" + ctx.overlay.patchTargets().size()
+                    + ", language=" + ctx.overlay.languageTargets().size() + ")");
+            if (!conflicts.isEmpty()) {
+                out.println("Load-order conflicts (" + conflicts.size() + " target(s) with multiple mod contributions; later mod wins):");
+                for (String path : conflicts) {
+                    out.println("  [conflict] " + path);
+                    for (String c : ctx.overlay.describeContributors(path)) {
+                        out.println("    - " + c);
+                    }
+                }
+            }
+            if (problems == 0) {
+                out.println("Result: OK" + (conflicts.isEmpty() ? "" : " (" + conflicts.size() + " load-order conflict(s) to review)"));
+                return 0;
+            }
+            out.println("Result: " + problems + " problem(s) found");
+            return 1;
+        } catch (Exception e) {
+            out.println("preflight failed: " + e.getMessage());
+            return 1;
+        }
+    }
+
     public static int explainPath(Path gameDir, String rawPath, PrintStream out) {
         try {
             Path root = gameDir.toAbsolutePath().normalize();
@@ -430,9 +486,16 @@ public final class SheepCli {
             for (Map.Entry<String, String> e : ctx.resolution.errors.entrySet()) {
                 notes.add("mod problem: " + e.getKey() + ": " + e.getValue());
             }
+            int conflicts = 0;
+            for (String path : ctx.overlay.overlayPaths()) {
+                if (ctx.overlay.describeContributors(path).size() > 1) {
+                    conflicts++;
+                }
+            }
             notes.add("overlay: " + ctx.overlay.overlayPaths().size() + " target(s), "
                     + ctx.overlay.patchTargets().size() + " patch target(s), "
-                    + ctx.overlay.languageTargets().size() + " language target(s)");
+                    + ctx.overlay.languageTargets().size() + " language target(s)"
+                    + (conflicts > 0 ? ", " + conflicts + " load-order conflict(s); run preflight" : ""));
             if (ctx.resolution.errors.containsKey("sheep.api")) {
                 notes.add("sheep-api is disabled: " + ctx.resolution.errors.get("sheep.api"));
             }

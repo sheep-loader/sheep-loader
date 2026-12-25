@@ -317,6 +317,11 @@ final class SheepManagerGui extends JFrame {
         diagArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         diagArea.setText(Messages.get("status.ready") + "\n");
         panel.add(new JScrollPane(diagArea), BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JButton report = new JButton(Messages.get("button.exportReport"));
+        report.addActionListener(e -> doReport());
+        buttons.add(report);
+        panel.add(buttons, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -726,6 +731,19 @@ final class SheepManagerGui extends JFrame {
                         return InstallerMain.doctor(dir);
                     }
                 });
+            }
+        });
+    }
+
+    private void doReport() {
+        applyDirField();
+        if (!checkGameDir()) return;
+        final Path dir = gameDir;
+        runBackground(Messages.get("status.busy"), new Callable<String>() {
+            @Override
+            public String call() throws Exception {
+                Path out = DiagnosticReport.write(dir, null);
+                return Messages.get("status.reportSaved", out.toString());
             }
         });
     }

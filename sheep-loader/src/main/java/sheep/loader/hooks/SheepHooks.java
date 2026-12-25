@@ -160,7 +160,7 @@ public final class SheepHooks {
     }
 
     // ------------------------------------------------------------------
-    // Extended core hooks (0.7.1): forwarded to GameHooks.
+    // Extended core hooks (0.8.0): forwarded to GameHooks.
     // Every method catches Throwable so a misbehaving listener can never
     // break the game's own call path.
     // ------------------------------------------------------------------

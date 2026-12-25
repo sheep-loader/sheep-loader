@@ -1,4 +1,4 @@
-# Sheep API 0.7.1
+# Sheep API 0.8.0
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -11,7 +11,7 @@ sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、动
 `sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
 
 ```json
-"dependencies": { "sheep.api": "^0.7.1" }
+"dependencies": { "sheep.api": "^0.8.0" }
 ```
 
 ---
@@ -37,9 +37,9 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
   "schema": 2,
   "id": "example.my_mod",
   "version": "1.0.0",
-  "loaderApi": "^0.7.1",
+  "loaderApi": "^0.8.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.7.1" },
+  "dependencies": { "sheep.api": "^0.8.0" },
   "entrypoints": { "main": "com.example.MyMod" },
   "mixins": ["example.my_mod.mixins.json"]
 }
@@ -81,6 +81,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 | `SheepApi.scheduler()` | `runOnMainThread(task)`、`submit(Callable)` / `callOnMainThread(Callable)` 返回 `Future`、`runLater(frames, task)`、`repeat(delay, interval, task)`、`runLaterSeconds(seconds, task)`、`repeatSeconds(...)`、`Cancellable.cancel()`、`clear()` |
 | `SheepApi.configDir()` / `SheepApi.config(file)` | `sheep.api` 自身配置目录/文件（兼容保留） |
 | `SheepApi.configDir(modId)` / `SheepApi.config(modId, file)` | **按 mod 隔离**的配置目录/文件：`sheep-mod/.sheep/config/<modId>/<file>`；`modId` 会校验路径穿越 |
+| `SheepApi.sheepHome()` | 模组根目录（通常为 `<gameDir>/sheep-mod`） |
 | `SheepApi.isMainThread()` | 当前是否为主线程 |
 | `SheepApi.ui()` | UI 注册表（见下） |
 | `SheepApi.calendar()` | 日历：`turn()`、`day()`、`month()`、`year()`、`hour()`、`gameSpeed()`、`nextDays(int)` |
@@ -173,14 +174,14 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 - 静态：`find(id)`、`findByTag(tag)`、`findByName(name)`、`all()`（按帧快照）、`player()`
 - 基础：`id()`、`name()`、`tag()`、`gold()`、`legacy()`、`manpower()`、`maxManpower()`、`monthlyIncome()`、`monthlyExpenses()`、`armyMaintenance()`、`regiments()`、`provinceCount()`、`provinces()`、`capitalProvinceId()`、`stabilityLost()`、`isAlive()`、`governmentId()`、`diplomacyPoints()`、`regimentsLimit()`、`researchPerMonth()`、`balance()`、`capital()`、`diplomacy()`、`economy()`、`atWarWith()`、`allies()`、`isAtWarWith(id)`、`isAlliedWith(id)`
-- 0.7.1 科技/贷款/厌战：`researchedTechnologyCount()`、`hasTechnology(techId)`、`activeResearchId()`、`researchProgress(techId)`、`researchLevel()`、`warWeariness()`、`loansCost()`、`loanCount()`、`loans()`、`loan(index)`（`LoanInfo`）
+- 0.8.0 科技/贷款/厌战：`researchedTechnologyCount()`、`hasTechnology(techId)`、`activeResearchId()`、`researchProgress(techId)`、`researchLevel()`、`warWeariness()`、`loansCost()`、`loanCount()`、`loans()`、`loan(index)`（`LoanInfo`）
 - 修改：`addGold(float)`、`setGold(float)`、`addManpower(double)`、`setManpower(double)`、`addDiplomacyPoints(float)`、`unwrap()`
 
 `Province`：
 
 - 静态：`find(id)`、`all()`（按帧快照）、`ownedBy(civId)`、`controlledBy(civId)`
 - 实例：`id()`、`ownerCivId()`、`occupiedByCivId()`、`wastelandLevel()`、`isWasteland()`、`income()`、`maintenance()`、`population()`、`baseDevelopment()`、`baseGrowthRate()`、`isCapital()`、`buildingsCount()`、`constructionCount()`、`devastation()`、`loot()`、`taxEfficiency()`、`manpowerEfficiency()`、`isUnderSiege()`、`siegeProgress()`、`name()`、`terrainId()`、`resourceId()`、`levelOfPort()`、`isSea()`、`isOccupied()`、`controllerCivId()`、`neighbors()`、`armies()`、`unwrapProvince()`
-- 0.7.1 完整数据层：`data()`、`data2()` … `data10()`、`populationData()`、`rawData(index)`（1–10，11 为人口数据，对应 `lProvincesData` … `lProvincesData10`、`lProvincesPopulation`）
+- 0.8.0 完整数据层：`data()`、`data2()` … `data10()`、`populationData()`、`rawData(index)`（1–10，11 为人口数据，对应 `lProvincesData` … `lProvincesData10`、`lProvincesPopulation`）
 - 修改：`setTaxEfficiency(float)`、`setDevastation(float)`、`setLoot(float)`
 
 `Army`：`all()`（按帧快照）、`findByKey(key)`、`inProvince(id)`、`ofCiv(civId)`、`playerArmies()`、`key()`、`civId()`、`provinceId()`、`morale()`、`regiments()`、`inMovement()`、`inBattle()`、`inRetreat()`、`unwrap()`。
@@ -191,7 +192,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 所有世界查询（`Civilization.all`、`Province.all`、`Army.all`）使用按帧快照缓存，并在生命周期事件（GameReady/Scenario/NewGame/SaveLoad/Shutdown）自动失效；同一帧内重复调用不会重复反射/分配。
 
-### 2.3 动作 API（0.7.1：`ActionResult`）
+### 2.3 动作 API（0.8.0：`ActionResult`）
 
 `SheepApi.actions()` 所有方法返回 `sheep.api.action.ActionResult`：`ok()`/`isSuccess()`、`action()`、`reason()`、`error()`、`toString()`。失败原因（未知 id、不在主线程、游戏拒绝、方法不存在、底层异常）都会记录到 mod 日志；**仅在主线程调用**，否则返回失败而非破坏游戏状态。
 
@@ -264,13 +265,13 @@ Hooks.Subscription cancel = SheepApi.hooks().onCancellable(Hooks.WAR_DECLARE_BEF
 ### 3.3 原版 UI 安全桥接
 
 - `NativeUi.currentScreen()`、`activeMenus()`、`topMenu()`、`allElements()`。
-- **安全修改队列（0.7.1）**：`NativeUi.enqueue(Runnable)` 把对原生菜单/元素的修改延迟到下一帧边界（主线程）执行，避免在原版绘制/迭代期间修改列表；`NativeUi.queuedMutations()` 查看待执行数量。建议所有 `NativeMenu.add/remove/clear`、元素文本/布局修改都放进 `enqueue`。
+- **安全修改队列（0.8.0）**：`NativeUi.enqueue(Runnable)` 把对原生菜单/元素的修改延迟到下一帧边界（主线程）执行，避免在原版绘制/迭代期间修改列表；`NativeUi.queuedMutations()` 查看待执行数量。建议所有 `NativeMenu.add/remove/clear`、元素文本/布局修改都放进 `enqueue`。
 - `NativeMenu`：`unwrap()`、`isVisible()/setVisible()`、`size()`、`element(i)`、`elements()`、`set(i, raw)`、`add(raw)`、`remove(i)`、`clear()`。
 - `NativeElement`：`unwrap()`、`type()`、`x/y/width/height`、`setPosition`、`setSize`、`isVisible/setVisible`、`isClickable/setClickable`、`text/setText`、`textToDraw()`、`setText2`、`isHovered`、`current/setCurrent`、`checkboxState/setCheckboxState`、`click()`、`rightClick()`、`value1/value2`、`setMin/setMax/updateSlider`、`updateHovered()`、`rawField/setRawField/hasNativeMethod`。
 - 类型化包装：`NativeElement.wrap(raw)` 返回 `NativeButton`（`isCheckboxButton()`, `setCheckbox(boolean)`）、`NativeText`（`textToDraw()`）、`NativeSlider`（`value1/value2`、`setMin/setMax/updateSlider`）。
 - 事件：`NativeElementClickEvent`（可取消）、`NativeElementRightClickEvent`（可取消）、`NativeElementHoverEvent`。
 
-### 3.4 快捷键、主菜单按钮与 Mod 设置页（0.7.1）
+### 3.4 快捷键、主菜单按钮与 Mod 设置页（0.8.0）
 
 ```java
 // 全局快捷键（主线程触发；使用 com.badlogic.gdx.Input.Keys 常量）
@@ -300,6 +301,13 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 - `MenuButtons`：`add(id, label, onClick)`、`remove(id)`、`ids()`；返回可关闭订阅。
 - `ModSettings`：`register(modId, title, SettingsPage)`、`unregister(modId)`、`modIds()`、`open()`；页面关闭/替换时调用 `SettingsPage.dispose()`。
 
+### 3.5 游戏内 Mod 管理器（0.8.0）
+
+- 按 **F10**，或点击主菜单左下 `Sheep` 工具栏中的 **Mod Manager** 按钮，或调用 `SheepApi.ui().openModManager()` 打开内置管理面板。
+- 面板显示加载器/API/适配器版本、`sheep-mod` 路径、当前已安装 mod（id、版本、名称、来源包、loaded 状态）以及 `latest.log` 最近日志。
+- 可直接勾选/取消 mod（`sheep.api` 锁定启用）；更改写入 `sheep-mod/config.json` 的 `disabled` 数组并保留 `order` 与其他键，**下次启动生效**。`Ui.closeModManager()` / `Ui.isModManagerOpen()` 可程序化控制。
+- 主菜单 `Sheep` 工具栏始终存在内置 Mod Manager 按钮，并附带已注册的 `Ui.menuButtons()` 与 `Ui.settings()` 入口。
+
 ---
 
 ## 4. 配置、资源、本地化
@@ -326,7 +334,8 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 - `HookTransformerTest` 对三个支持构建（2024-10-21 / 2024-10-25 的 `aoh3.exe` 与 2026-12-19 Steam `game.jar`）的 **16 个目标类**执行 ASM 变换并用 `CheckClassAdapter` 校验。
 - `AdapterGeneratorTest` 校验三个构建的 **16 个目标类 / 55 条 Hook** 全部命中。
 - `GameContractTest` 使用 ASM 读取三个构建的 class 文件，校验 API 硬编码的所有类/字段/方法签名存在（含 `ScreenIds` 全字段、内容表类、Diplomacy/Vassal、科技/贷款、战斗/围城/法案/事件决策等）。
-- 以上均为离线静态校验，**未自动启动游戏**；实机交互仍由用户手动验证。
+- 以上均为离线静态校验，**未自动启动游戏**；实机交互仍由用户手动验证，完整清单见 [TESTING.md](TESTING.md)。
+- `sheep-installer.jar report`（或 GUI“导出诊断包”）生成包含环境/状态/doctor/overlay/mod 清单/日志尾部/适配器摘要的诊断 zip；`preflight` 做 overlay 干跑与加载顺序冲突检查；`doctor` 也会提示冲突数量。
 
 ## 7. 已知限制
 

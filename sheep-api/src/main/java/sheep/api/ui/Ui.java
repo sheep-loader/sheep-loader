@@ -49,4 +49,11 @@ public interface Ui {
 
     /** Mod settings pages reachable from the main-menu toolbar. */
     ModSettings settings();
+
+    /** Opens the built-in in-game mod manager overlay (also bound to F10 by default). */
+    void openModManager();
+
+    void closeModManager();
+
+    boolean isModManagerOpen();
 }

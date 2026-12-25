@@ -35,8 +35,8 @@ import sheep.loader.adapter.AdapterGenerator;
  * game files; all managed files live under {@code <game>/sheep-mod/.sheep}.
  */
 public final class InstallerMain {
-    private static final String LOADER_VERSION = "0.7.1";
-    private static final String API_VERSION = "0.7.1";
+    static final String LOADER_VERSION = "0.8.0";
+    private static final String API_VERSION = "0.8.0";
     private static final String[] TEMPLATES = {
             "sheep-play.bat", "sheep-play-debug.bat", "sheep-doctor.bat", "sheep-safe-mode.bat", "sheep-manager.bat",
             "sheep-play.sh", "sheep-play-debug.sh", "sheep-doctor.sh", "sheep-safe-mode.sh", "sheep-manager.sh"
@@ -139,6 +139,10 @@ public final class InstallerMain {
             Path gameDir = values.containsKey("--game-dir") ? resolveGameDir(values.get("--game-dir")) : null;
             return SheepCli.checkMod(Paths.get(positional.get(0)), gameDir, System.out);
         }
+        if ("preflight".equals(command)) {
+            Path gameDir = resolveGameDir(values.get("--game-dir"));
+            return SheepCli.preflight(gameDir, System.out);
+        }
         if ("dump-overlay".equals(command)) {
             Path gameDir = resolveGameDir(values.get("--game-dir"));
             return SheepCli.dumpOverlay(gameDir, flags.contains("--json"), System.out);
@@ -176,6 +180,13 @@ public final class InstallerMain {
                 return status(gameDir);
             case "doctor":
                 return doctor(gameDir);
+            case "report":
+            case "bugreport": {
+                Path target = values.get("--output") == null ? null : Paths.get(values.get("--output"));
+                Path written = DiagnosticReport.write(gameDir, target);
+                System.out.println("[sheep] Report written: " + written);
+                return 0;
+            }
             case "launch":
                 return launchGame(gameDir, flags, disableMods);
             case "uninstall":
@@ -237,6 +248,8 @@ public final class InstallerMain {
         out.println("  install      [--payload <dir>]   Install/update loader files under sheep-mod/.sheep");
         out.println("  status                           Show installed loader state and mod count");
         out.println("  doctor                           Verify installation, diagnostics, last failure and recent log errors");
+        out.println("  preflight                        Dry-run mod/overlay validation and load-order conflict report");
+        out.println("  report       [--output <zip>]    Write a diagnostic report bundle (status, doctor, logs, overlay, mods)");
         out.println("  check-mod    <path> [--game-dir] Validate one mod jar/folder (manifest, API, code, mixin, load order)");
         out.println("  dump-overlay [--json]            List all active overlay targets and their contributing mods");
         out.println("  explain-path <path>              Explain which mods override/patch a game-relative file");
@@ -464,28 +477,36 @@ public final class InstallerMain {
     // ------------------------------------------------------------------
 
     static int status(Path gameDir) throws IOException {
+        return status(gameDir, System.out);
+    }
+
+    static int status(Path gameDir, java.io.PrintStream out) throws IOException {
         Path dotSheep = gameDir.resolve("sheep-mod").resolve(".sheep");
         Path state = dotSheep.resolve("state.json");
         if (!Files.isRegularFile(state)) {
-            System.out.println("[sheep] Not installed under " + gameDir);
+            out.println("[sheep] Not installed under " + gameDir);
             return 1;
         }
         String stateText = new String(Files.readAllBytes(state), StandardCharsets.UTF_8);
-        System.out.println("Game directory : " + gameDir);
-        System.out.println("Loader version : " + jsonString(stateText, "loaderVersion", "?"));
-        System.out.println("API version    : " + jsonString(stateText, "apiVersion", "?"));
-        System.out.println("Adapter        : " + jsonString(stateText, "adapterId", "?"));
+        out.println("Game directory : " + gameDir);
+        out.println("Loader version : " + jsonString(stateText, "loaderVersion", "?"));
+        out.println("API version    : " + jsonString(stateText, "apiVersion", "?"));
+        out.println("Adapter        : " + jsonString(stateText, "adapterId", "?"));
         String expectedSha = jsonString(stateText, "exeSha256", "");
         Path target = GameTarget.resolve(gameDir);
         String actualSha = target == null ? "" : sha256(target);
-        System.out.println("Launch file    : " + (target == null ? "MISSING (aoh3.exe / game.jar)" : GameTarget.name(target)));
-        System.out.println((target == null ? "game" : GameTarget.name(target)) + " sha256: " + actualSha);
-        System.out.println("Game matches   : " + (expectedSha.equalsIgnoreCase(actualSha) && target != null ? "yes" : "NO"));
-        System.out.println("Mods           : " + countMods(gameDir.resolve("sheep-mod")));
+        out.println("Launch file    : " + (target == null ? "MISSING (aoh3.exe / game.jar)" : GameTarget.name(target)));
+        out.println((target == null ? "game" : GameTarget.name(target)) + " sha256: " + actualSha);
+        out.println("Game matches   : " + (expectedSha.equalsIgnoreCase(actualSha) && target != null ? "yes" : "NO"));
+        out.println("Mods           : " + countMods(gameDir.resolve("sheep-mod")));
         return expectedSha.equalsIgnoreCase(actualSha) && target != null ? 0 : 1;
     }
 
     static int doctor(Path gameDir) throws IOException {
+        return doctor(gameDir, System.out);
+    }
+
+    static int doctor(Path gameDir, java.io.PrintStream out) throws IOException {
         List<String> problems = new ArrayList<String>();
         List<String> notes = new ArrayList<String>();
         Path sheepHome = gameDir.resolve("sheep-mod");
@@ -582,23 +603,23 @@ public final class InstallerMain {
         }
 
         try {
-            SheepCli.doctorExtras(gameDir, System.out, notes, problems);
+            SheepCli.doctorExtras(gameDir, out, notes, problems);
         } catch (Throwable ignored) {
             notes.add("advanced diagnostics unavailable: " + ignored.getMessage());
         }
 
-        System.out.println("Sheep doctor for " + gameDir);
+        out.println("Sheep doctor for " + gameDir);
         for (String n : notes) {
-            System.out.println("  [info] " + n);
+            out.println("  [info] " + n);
         }
         if (problems.isEmpty()) {
-            System.out.println("Result: OK");
+            out.println("Result: OK");
             return 0;
         }
         for (String p : problems) {
-            System.out.println("  [problem] " + p);
+            out.println("  [problem] " + p);
         }
-        System.out.println("Result: " + problems.size() + " problem(s) found");
+        out.println("Result: " + problems.size() + " problem(s) found");
         return 1;
     }
 
@@ -764,7 +785,7 @@ public final class InstallerMain {
         }
     }
 
-    private static String jsonString(String json, String key, String fallback) {
+    static String jsonString(String json, String key, String fallback) {
         Matcher m = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json);
         if (!m.find()) {
             return fallback;

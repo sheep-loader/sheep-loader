@@ -121,7 +121,7 @@ public final class AdapterGenerator {
             new HookSpec("event.building", PROVINCE, "addNewBuilding", "(Laoc/kingdoms/lukasz/map/province/ProvinceConstructedBuilding;)V", "ENTRY", "onBuildingCompleted", false),
             new HookSpec("event.recruit", CIV, "recruitArmy", "(Laoc/kingdoms/lukasz/map/army/ArmyRecruit;)Z", "RETURN", "onRecruitQueuedResult", false),
             new HookSpec("event.army", CIV, "newMove", "(IILjava/lang/String;IZ)Z", "RETURN", "onArmyMoveOrderedResult", false),
-            // 0.7.1 before/cancellable hooks and additional notifications
+            // 0.8.0 before/cancellable hooks and additional notifications
             new HookSpec("event.war.before", DIPLOMACY, "declareWar", "(IIZLjava/util/List;Z)Z", "ENTRY", "onDeclareWarBefore", false),
             new HookSpec("event.building.queue.before", PROVINCE, "addBuildingConstruction", "(II)Z", "ENTRY", "onBuildingQueueBefore", false),
             new HookSpec("event.building.canceled", PROVINCE, "cancelBuildingConstruction", "(III)Z", "RETURN", "onBuildingCanceledResult", false),
