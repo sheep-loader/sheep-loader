@@ -1,0 +1,341 @@
+{
+  "schema": 1,
+  "adapterId": "aoh3-win32-20241025",
+  "gameVersion": "aoh3-win32-20241025",
+  "displayName": "Age of History 3 (Windows x86, 2024-10-25 build)",
+  "exeSha256": "7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc",
+  "exeSize": 28748676,
+  "loaderApi": "0.6.0",
+  "classHashes": {
+    "aoc/kingdoms/lukasz/jakowski/AA_Game": "1b495b894877cb368357382a73f798a10a556efd399535599b095e99024bd4d0",
+    "aoc/kingdoms/lukasz/jakowski/FileManager": "a22f420f69ce64f5cfeadc386cae859ecf2261fa95e7a8fdb6456e7c89d9fc77",
+    "aoc/kingdoms/lukasz/jakowski/Game_Calendar": "913347255f4e96d4188bb3dfd01590bb58fdc790fdd0de01515a179ac8a47b82",
+    "aoc/kingdoms/lukasz/jakowski/GameThreads/GameThread": "c5100e76ba2a2fe6a2dfa75aee6305b3fc24165670b3b522f399b9599b12e1f5",
+    "aoc/kingdoms/lukasz/jakowski/SaveLoad/SaveGameManager": "8e9c338438401d5eb119d6b5df6bf21d0f1ce282a642ecc4988bae3a20914944",
+    "aoc/kingdoms/lukasz/menus/LoadSave/Menu_LoadSavedGame": "292a05ff8ad7bd09269d4d7078ff937d31b4d2765edd48090b205e104816a3d6",
+    "aoc/kingdoms/lukasz/menu/MenuManager": "8a1a06e308d7fed02a84c2d9cb0ff59ca2ae38de051bf103e48ef4edcadcc321",
+    "aoc/kingdoms/lukasz/menu/Menu": "a5bc3b463544155027662051a7e276c88f95d3f9127d1070ca968e983405eaf5",
+    "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager": "3df1269f437215b8224a060d2537a82a54062927ab497e5f17f78affe4bb364a",
+    "aoc/kingdoms/lukasz/map/province/Province": "40e37937bd0f5295402f720e056ea0e1646766c7572d65625609a30e7e543b48",
+    "aoc/kingdoms/lukasz/map/civilization/Civilization": "b02ae1d808fa51e27f77997ea1b58562b6e625e8a44a19c69ee2eabbef6f1731",
+    "aoc/kingdoms/lukasz/map/map/MapScenarios": "fb644610800a7473e63bd97421cf9388d15a0a52378c42b5e0b26f0357c1adc0",
+    "aoc/kingdoms/lukasz/menus/NewGame/NewGame": "1e271b51163d24e67c3b4a89039a23a9c8129a4cc44d815d840fe01055158811"
+  },
+  "hooks": [
+    {
+      "id": "core.files",
+      "class": "aoc/kingdoms/lukasz/jakowski/AA_Game",
+      "method": "create",
+      "desc": "()V",
+      "at": "ENTRY",
+      "handler": "onGameCreate",
+      "required": true
+    },
+    {
+      "id": "core.files",
+      "class": "aoc/kingdoms/lukasz/jakowski/FileManager",
+      "method": "loadFile",
+      "desc": "(Ljava/lang/String;)Lcom/badlogic/gdx/files/FileHandle;",
+      "at": "ENTRY",
+      "handler": "resolveFile",
+      "required": true
+    },
+    {
+      "id": "core.game_ready",
+      "class": "aoc/kingdoms/lukasz/jakowski/AA_Game",
+      "method": "create",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onGameReady",
+      "required": true
+    },
+    {
+      "id": "event.frame",
+      "class": "aoc/kingdoms/lukasz/jakowski/AA_Game",
+      "method": "render",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onFrame",
+      "required": false
+    },
+    {
+      "id": "event.shutdown",
+      "class": "aoc/kingdoms/lukasz/jakowski/AA_Game",
+      "method": "dispose",
+      "desc": "()V",
+      "at": "ENTRY",
+      "handler": "onDispose",
+      "required": false
+    },
+    {
+      "id": "event.date",
+      "class": "aoc/kingdoms/lukasz/jakowski/Game_Calendar",
+      "method": "updateDateNextTurn",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onDateChanged",
+      "required": false
+    },
+    {
+      "id": "event.month",
+      "class": "aoc/kingdoms/lukasz/jakowski/GameThreads/GameThread",
+      "method": "updateNewMonth",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onMonthChanged",
+      "required": false
+    },
+    {
+      "id": "event.year",
+      "class": "aoc/kingdoms/lukasz/jakowski/GameThreads/GameThread",
+      "method": "updateNewYear",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onYearChanged",
+      "required": false
+    },
+    {
+      "id": "event.turn",
+      "class": "aoc/kingdoms/lukasz/jakowski/Game_Calendar",
+      "method": "nextDays",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onTurnBefore",
+      "required": false
+    },
+    {
+      "id": "event.turn",
+      "class": "aoc/kingdoms/lukasz/jakowski/Game_Calendar",
+      "method": "nextDays",
+      "desc": "(I)V",
+      "at": "RETURN",
+      "handler": "onTurnAfter",
+      "required": false
+    },
+    {
+      "id": "event.save",
+      "class": "aoc/kingdoms/lukasz/jakowski/SaveLoad/SaveGameManager",
+      "method": "Save_1",
+      "desc": "()V",
+      "at": "ENTRY",
+      "handler": "onSaveBefore",
+      "required": false
+    },
+    {
+      "id": "event.save",
+      "class": "aoc/kingdoms/lukasz/jakowski/SaveLoad/SaveGameManager",
+      "method": "Save_1",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onSaveAfter",
+      "required": false
+    },
+    {
+      "id": "event.load",
+      "class": "aoc/kingdoms/lukasz/menus/LoadSave/Menu_LoadSavedGame",
+      "method": "loadAction",
+      "desc": "()V",
+      "at": "ENTRY",
+      "handler": "onLoadBefore",
+      "required": false
+    },
+    {
+      "id": "event.menu",
+      "class": "aoc/kingdoms/lukasz/menu/MenuManager",
+      "method": "setViewID",
+      "desc": "(Laoc/kingdoms/lukasz/menu/View;)V",
+      "at": "RETURN",
+      "handler": "onMenuViewChanged",
+      "required": false
+    },
+    {
+      "id": "event.menu",
+      "class": "aoc/kingdoms/lukasz/menu/MenuManager",
+      "method": "setViewIDWithoutAnimation",
+      "desc": "(Laoc/kingdoms/lukasz/menu/View;)V",
+      "at": "RETURN",
+      "handler": "onMenuViewChanged",
+      "required": false
+    },
+    {
+      "id": "event.menu",
+      "class": "aoc/kingdoms/lukasz/menu/Menu",
+      "method": "actionElement",
+      "desc": "(I)V",
+      "at": "ENTRY",
+      "handler": "onMenuElementAction",
+      "required": false
+    },
+    {
+      "id": "event.war",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "declareWar",
+      "desc": "(IIZLjava/util/List;Z)Z",
+      "at": "RETURN",
+      "handler": "onDeclareWarResult",
+      "required": false
+    },
+    {
+      "id": "event.peace",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "whitePeace",
+      "desc": "(Ljava/lang/String;)Z",
+      "at": "RETURN",
+      "handler": "onPeaceResult",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "addAlliance",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "removeAlliance",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "addTruce",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "removeTruce",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "addNonAggressionPact",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "removeNonAggressionPact",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "addMilitaryAccess",
+      "desc": "(II)Z",
+      "at": "RETURN",
+      "handler": "onDiplomacyAccessResult",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "removeMilitaryAccess",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "addGuarantee",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "removeGuarantee",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.diplomacy",
+      "class": "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager",
+      "method": "addVassal",
+      "desc": "(II)V",
+      "at": "RETURN",
+      "handler": "onDiplomacyAction",
+      "required": false
+    },
+    {
+      "id": "event.building",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "addBuildingConstruction",
+      "desc": "(II)Z",
+      "at": "RETURN",
+      "handler": "onBuildingQueuedResult",
+      "required": false
+    },
+    {
+      "id": "event.building",
+      "class": "aoc/kingdoms/lukasz/map/province/Province",
+      "method": "addNewBuilding",
+      "desc": "(Laoc/kingdoms/lukasz/map/province/ProvinceConstructedBuilding;)V",
+      "at": "ENTRY",
+      "handler": "onBuildingCompleted",
+      "required": false
+    },
+    {
+      "id": "event.recruit",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "recruitArmy",
+      "desc": "(Laoc/kingdoms/lukasz/map/army/ArmyRecruit;)Z",
+      "at": "RETURN",
+      "handler": "onRecruitQueuedResult",
+      "required": false
+    },
+    {
+      "id": "event.army",
+      "class": "aoc/kingdoms/lukasz/map/civilization/Civilization",
+      "method": "newMove",
+      "desc": "(IILjava/lang/String;IZ)Z",
+      "at": "RETURN",
+      "handler": "onArmyMoveOrderedResult",
+      "required": false
+    },
+    {
+      "id": "event.scenario",
+      "class": "aoc/kingdoms/lukasz/map/map/MapScenarios",
+      "method": "loadScenario_64",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onScenarioLoaded",
+      "required": false
+    },
+    {
+      "id": "event.newgame",
+      "class": "aoc/kingdoms/lukasz/menus/NewGame/NewGame",
+      "method": "initNewGame",
+      "desc": "()V",
+      "at": "RETURN",
+      "handler": "onGameInitialized",
+      "required": false
+    }
+  ]
+}

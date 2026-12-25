@@ -1,0 +1,23 @@
+# Build output
+target/
+**/target/
+build/
+dist/
+*.class
+
+# Runtime libraries are not committed (see README: fetch-runtime-libs)
+runtime-libs/
+
+# Logs and IDE / local state
+*.log
+.idea/
+*.iml
+.vscode/
+.sheep/
+.DS_Store
+
+# Never commit game files or packaged game binaries
+*.apk
+*.dex
+aoh3.exe
+aoh3.jar

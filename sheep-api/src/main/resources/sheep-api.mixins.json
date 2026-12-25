@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "sheep.api.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "MixinAA_Game",
+    "MixinGameCalendar",
+    "MixinGameThread",
+    "MixinGameEconomy",
+    "MixinMenuManager"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

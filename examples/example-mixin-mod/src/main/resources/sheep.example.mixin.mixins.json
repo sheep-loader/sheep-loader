@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "sheep.example.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": ["ExampleLifecycleMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

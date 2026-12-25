@@ -1,0 +1,169 @@
+package sheep.loader.api;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Loader-level hook bus. Core ASM hooks fire named events here with plain
+ * {@code Object[]} arguments; {@code sheep-api} and other mods can subscribe
+ * without depending on a specific game version's classes.
+ */
+public final class GameHooks {
+    public static final String TURN_BEFORE = "turn.before";
+    public static final String TURN_AFTER = "turn.after";
+    public static final String DATE_CHANGED = "date.changed";
+    public static final String MONTH_CHANGED = "month.changed";
+    public static final String YEAR_CHANGED = "year.changed";
+    public static final String SAVE_BEFORE = "save.before";
+    public static final String SAVE_AFTER = "save.after";
+    public static final String LOAD_BEFORE = "load.before";
+    public static final String LOAD_AFTER = "load.after";
+    public static final String MENU_VIEW_CHANGED = "menu.view.changed";
+    public static final String MENU_ELEMENT_CLICK = "menu.element.click";
+    public static final String WAR_DECLARED = "war.declared";
+    public static final String PEACE_MADE = "peace.made";
+    public static final String DIPLOMACY_ACTION = "diplomacy.action";
+    public static final String BUILDING_QUEUED = "building.queued";
+    public static final String BUILDING_COMPLETED = "building.completed";
+    public static final String RECRUIT_QUEUED = "recruit.queued";
+    public static final String ARMY_MOVE_ORDERED = "army.move.ordered";
+    public static final String SCENARIO_LOADED = "scenario.loaded";
+    public static final String NEW_GAME_STARTED = "newgame.started";
+    public static final String SAVE_LOADED = "save.loaded";
+
+    private static final Map<String, CopyOnWriteArrayList<Listener>> LISTENERS =
+            new ConcurrentHashMap<String, CopyOnWriteArrayList<Listener>>();
+    private static final CopyOnWriteArrayList<Listener> ANY_LISTENERS = new CopyOnWriteArrayList<Listener>();
+
+    /** Optional diagnostics sink wired by the active loader runtime (desktop or Android runtime). */
+    public interface Diagnostics {
+        void debug(String message);
+        void error(String message, Throwable t);
+    }
+
+    private static volatile Diagnostics diagnostics;
+
+    public static void setDiagnostics(Diagnostics sink) {
+        diagnostics = sink;
+    }
+
+    private GameHooks() {
+    }
+
+    /** Hook listener. Runs on whichever game thread fired the hook; use Scheduler for main-thread work. */
+    public interface Listener {
+        void onHook(String hook, Object[] args);
+    }
+
+    public interface Subscription extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    public static Subscription on(String hook, Listener listener) {
+        if (hook == null || hook.isEmpty()) {
+            throw new IllegalArgumentException("hook must not be empty");
+        }
+        if (listener == null) {
+            throw new NullPointerException("listener");
+        }
+        CopyOnWriteArrayList<Listener> list = LISTENERS.get(hook);
+        if (list == null) {
+            CopyOnWriteArrayList<Listener> created = new CopyOnWriteArrayList<Listener>();
+            CopyOnWriteArrayList<Listener> existing = LISTENERS.putIfAbsent(hook, created);
+            list = existing != null ? existing : created;
+        }
+        final CopyOnWriteArrayList<Listener> owner = list;
+        final Listener entry = listener;
+        owner.add(entry);
+        return new Subscription() {
+            @Override
+            public void close() {
+                owner.remove(entry);
+            }
+        };
+    }
+
+    /** Subscribes to every hook fired through this bus. */
+    public static Subscription onAny(Listener listener) {
+        if (listener == null) {
+            throw new NullPointerException("listener");
+        }
+        final Listener entry = listener;
+        ANY_LISTENERS.add(entry);
+        return new Subscription() {
+            @Override
+            public void close() {
+                ANY_LISTENERS.remove(entry);
+            }
+        };
+    }
+
+    /** Fires a hook. Listener exceptions are isolated and logged. */
+    public static void fire(String hook, Object... args) {
+        if (hook == null || hook.isEmpty()) {
+            return;
+        }
+        Object[] safeArgs = args == null ? new Object[0] : args;
+        Diagnostics sink = diagnostics;
+        if (sink != null) {
+            sink.debug("GameHook " + hook + " " + summarize(safeArgs));
+        }
+        CopyOnWriteArrayList<Listener> list = LISTENERS.get(hook);
+        if (list != null && !list.isEmpty()) {
+            for (Listener listener : list) {
+                notifyListener(listener, hook, safeArgs, sink);
+            }
+        }
+        if (!ANY_LISTENERS.isEmpty()) {
+            for (Listener listener : ANY_LISTENERS) {
+                notifyListener(listener, hook, safeArgs, sink);
+            }
+        }
+    }
+
+    private static void notifyListener(Listener listener, String hook, Object[] safeArgs, Diagnostics sink) {
+        try {
+            listener.onHook(hook, safeArgs);
+        } catch (Throwable t) {
+            if (sink != null) {
+                sink.error("Game hook listener failed for " + hook + ": " + t, t);
+            } else {
+                System.err.println("[sheep] Game hook listener failed for " + hook + ": " + t);
+            }
+        }
+    }
+
+    private static String summarize(Object[] args) {
+        if (args == null || args.length == 0) {
+            return "[]";
+        }
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < args.length; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            Object a = args[i];
+            if (a == null) {
+                sb.append("null");
+            } else if (a instanceof Number || a instanceof Boolean || a instanceof String) {
+                sb.append(a);
+            } else {
+                sb.append(a.getClass().getSimpleName());
+            }
+        }
+        return sb.append(']').toString();
+    }
+
+    public static int listenerCount(String hook) {
+        List<Listener> list = hook == null ? null : LISTENERS.get(hook);
+        return list == null ? 0 : list.size();
+    }
+
+    public static void clear() {
+        LISTENERS.clear();
+        ANY_LISTENERS.clear();
+    }
+}

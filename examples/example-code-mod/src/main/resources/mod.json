@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "sheep.example.hello",
+  "name": "Sheep Example API Mod",
+  "version": "0.6.0",
+  "loaderApi": "^0.6.0",
+  "game": ["aoh3-win32-*"],
+  "dependencies": {
+    "sheep.api": "^0.6.0"
+  },
+  "entrypoints": {
+    "main": "sheep.example.hello.HelloMod"
+  }
+}

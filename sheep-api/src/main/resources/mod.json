@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "id": "sheep.api",
+  "name": "Sheep API",
+  "version": "0.6.0",
+  "loaderApi": "^0.6.0",
+  "game": ["aoh3-win32-*"],
+  "dependencies": {},
+  "entrypoints": {
+    "main": "sheep.api.SheepApiMod"
+  },
+  "mixins": ["sheep-api.mixins.json"]
+}

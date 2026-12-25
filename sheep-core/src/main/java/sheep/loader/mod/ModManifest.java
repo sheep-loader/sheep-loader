@@ -1,0 +1,215 @@
+package sheep.loader.mod;
+
+import sheep.loader.json.Json;
+import sheep.loader.util.SemVer;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/** Parsed {@code mod.json} plus the package location on disk. */
+public final class ModManifest {
+    private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9][a-z0-9_.-]{1,63}");
+
+    public final String id;
+    public final String name;
+    public final String version;
+    public final String loaderApi;
+    public final List<String> gameVersions;
+    public final Map<String, String> dependencies;
+    public final List<String> loadAfter;
+    public final String mainClass;
+    public final List<String> mixins;
+    public final int priority;
+    public final Path source;
+    public final boolean archive;
+    public final List<Path> codeJars;
+
+    private ModManifest(String id, String name, String version, String loaderApi, List<String> gameVersions,
+                        Map<String, String> dependencies, List<String> loadAfter, String mainClass, List<String> mixins,
+                        int priority, Path source, boolean archive, List<Path> codeJars) {
+        this.id = id;
+        this.name = name;
+        this.version = version;
+        this.loaderApi = loaderApi;
+        this.gameVersions = Collections.unmodifiableList(gameVersions);
+        this.dependencies = Collections.unmodifiableMap(dependencies);
+        this.loadAfter = Collections.unmodifiableList(loadAfter);
+        this.mainClass = mainClass;
+        this.mixins = Collections.unmodifiableList(mixins);
+        this.priority = priority;
+        this.source = source;
+        this.archive = archive;
+        this.codeJars = Collections.unmodifiableList(codeJars);
+    }
+
+    public boolean hasEntrypoint() {
+        return mainClass != null;
+    }
+
+    public boolean hasMixins() {
+        return !mixins.isEmpty();
+    }
+
+    public boolean hasCodeJars() {
+        return !codeJars.isEmpty();
+    }
+
+    /** True when the package carries an entrypoint, Mixin configs or lib/*.jar code. */
+    public boolean hasCode() {
+        return hasEntrypoint() || hasMixins() || (!archive && hasCodeJars());
+    }
+
+    /** Jars that must be visible on the system classloader (code jars of code mods). */
+    public List<Path> classpathJars() {
+        if (!hasCode()) {
+            return Collections.emptyList();
+        }
+        return codeJars;
+    }
+
+    public static ModManifest parse(Path source, boolean archive, String text) throws IOException {
+        Map<String, Object> root;
+        try {
+            root = Json.parseObject(text);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("invalid mod.json: " + e.getMessage());
+        }
+        String id = requiredString(root, "id");
+        if (!ID_PATTERN.matcher(id).matches()) {
+            throw new IllegalArgumentException("invalid mod id '" + id + "' (expected lowercase letters, digits, '_', '-', '.'; 2-64 chars)");
+        }
+        if (id.contains("..")) {
+            throw new IllegalArgumentException("mod id must not contain '..'");
+        }
+        String name = Json.asString(root.get("name"), id);
+        String version = requiredString(root, "version");
+        try {
+            SemVer.Version.parse(version);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("invalid mod version '" + version + "'");
+        }
+        String loaderApi = Json.asString(root.get("loaderApi"), "*");
+        List<String> game = stringList(root.get("game"), Collections.<String>singletonList("*"));
+        Map<String, String> deps = stringMap(root.get("dependencies"));
+        List<String> after = stringList(root.get("loadAfter"), Collections.<String>emptyList());
+        Map<String, Object> entrypoints = Json.asObject(root.get("entrypoints"));
+        String mainClass = null;
+        if (entrypoints != null) {
+            mainClass = Json.asString(entrypoints.get("main"), null);
+            if (mainClass != null && mainClass.trim().isEmpty()) {
+                mainClass = null;
+            }
+        }
+        List<String> mixins = new ArrayList<String>();
+        Object rawMixins = root.get("mixins");
+        if (rawMixins instanceof String) {
+            mixins.add((String) rawMixins);
+        } else if (rawMixins != null) {
+            mixins.addAll(stringList(rawMixins, Collections.<String>emptyList()));
+        }
+        for (String cfg : mixins) {
+            String n = cfg == null ? "" : cfg.trim();
+            if (n.isEmpty() || n.startsWith("/") || n.contains("..") || !n.endsWith(".json")) {
+                throw new IllegalArgumentException("invalid mixin config name '" + cfg + "'");
+            }
+        }
+        int priority = 0;
+        Object p = root.get("priority");
+        if (p instanceof Number) {
+            priority = ((Number) p).intValue();
+        } else if (p != null) {
+            throw new IllegalArgumentException("'priority' must be a number");
+        }
+
+        List<Path> codeJars = new ArrayList<Path>();
+        if (archive) {
+            codeJars.add(source);
+        } else {
+            Path lib = source.resolve("lib");
+            if (Files.isDirectory(lib)) {
+                List<Path> jars = new ArrayList<Path>();
+                try (DirectoryStream<Path> stream = Files.newDirectoryStream(lib, "*.jar")) {
+                    for (Path jar : stream) {
+                        if (Files.isRegularFile(jar)) {
+                            jars.add(jar);
+                        }
+                    }
+                }
+                Collections.sort(jars);
+                codeJars.addAll(jars);
+            }
+        }
+        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins, priority, source, archive, codeJars);
+    }
+
+    public static String readModJsonFromJar(Path jar) throws IOException {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+            java.util.zip.ZipEntry entry = zip.getEntry("mod.json");
+            if (entry == null) {
+                return null;
+            }
+            try (java.io.InputStream in = zip.getInputStream(entry)) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+                return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            }
+        }
+    }
+
+    private static String requiredString(Map<String, Object> root, String key) {
+        Object value = root.get(key);
+        if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+            throw new IllegalArgumentException("missing required string field '" + key + "'");
+        }
+        return (String) value;
+    }
+
+    private static List<String> stringList(Object raw, List<String> fallback) {
+        if (raw == null) {
+            return new ArrayList<String>(fallback);
+        }
+        List<Object> arr = Json.asArray(raw);
+        if (arr == null) {
+            throw new IllegalArgumentException("expected an array of strings");
+        }
+        List<String> out = new ArrayList<String>();
+        for (Object item : arr) {
+            if (!(item instanceof String)) {
+                throw new IllegalArgumentException("expected an array of strings");
+            }
+            out.add((String) item);
+        }
+        return out;
+    }
+
+    private static Map<String, String> stringMap(Object raw) {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        if (raw == null) {
+            return out;
+        }
+        Map<String, Object> obj = Json.asObject(raw);
+        if (obj == null) {
+            throw new IllegalArgumentException("expected an object with string values");
+        }
+        for (Map.Entry<String, Object> e : obj.entrySet()) {
+            if (!(e.getValue() instanceof String)) {
+                throw new IllegalArgumentException("expected a string value for key '" + e.getKey() + "'");
+            }
+            out.put(e.getKey(), (String) e.getValue());
+        }
+        return out;
+    }
+}

@@ -1,0 +1,373 @@
+package sheep.api.core;
+
+import sheep.api.SheepApi;
+import sheep.api.event.*;
+import sheep.api.game.Calendar;
+import sheep.api.ui.ScreenId;
+import sheep.api.ui.impl.NativeBridge;
+import sheep.api.ui.impl.UiRuntime;
+import sheep.loader.api.GameHooks;
+import sheep.loader.api.LoaderContext;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/**
+ * Internal runtime behind {@link SheepApi}. Public entry methods are called by
+ * Sheep API Mixins injected into game lifecycle methods.
+ */
+public final class SheepApiRuntime {
+    private static volatile SheepApiRuntime INSTANCE;
+
+    private final LoaderContext context;
+    private final EventBusImpl events;
+    private final Scheduler scheduler;
+    private final long startFrame = 0;
+    private long frames;
+    private boolean uiInitialized;
+
+    private SheepApiRuntime(LoaderContext context) {
+        this.context = context;
+        this.events = new EventBusImpl(context.logger());
+        this.scheduler = new Scheduler(context);
+    }
+
+    public static synchronized void init(LoaderContext context) {
+        if (INSTANCE != null) {
+            return;
+        }
+        SheepApiRuntime rt = new SheepApiRuntime(context);
+        INSTANCE = rt;
+        SheepApi.setRuntime(rt);
+        context.logger().info("Sheep API " + context.mod().version() + " initializing");
+        rt.registerLoaderHooks();
+        rt.events.fire(LoaderReadyEvent.INSTANCE);
+    }
+
+    /** Bridges loader core GameHooks into typed sheep-api events. */
+    private void registerLoaderHooks() {
+        GameHooks.onAny(new GameHooks.Listener() {
+            @Override
+            public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) {
+                    rt.events.fire(new GameHookEvent(hook, args));
+                }
+            }
+        });
+        GameHooks.on(GameHooks.SCENARIO_LOADED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new ScenarioLoadedEvent(stringArg(args, 0, "")));
+            }
+        });
+        GameHooks.on(GameHooks.NEW_GAME_STARTED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new NewGameStartedEvent(stringArg(args, 0, ""), intArg(args, 1, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.SAVE_LOADED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new SaveLoadedEvent(stringArg(args, 0, ""), intArg(args, 1, -1), stringArg(args, 2, "")));
+            }
+        });
+        GameHooks.on(GameHooks.TURN_BEFORE, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new TurnEndEvent(intArg(args, 0, 0), Calendar.INSTANCE.turn(),
+                        Calendar.INSTANCE.day(), Calendar.INSTANCE.month(), Calendar.INSTANCE.year()));
+            }
+        });
+        GameHooks.on(GameHooks.TURN_AFTER, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new TurnStartEvent(intArg(args, 0, 0), Calendar.INSTANCE.turn(),
+                        Calendar.INSTANCE.day(), Calendar.INSTANCE.month(), Calendar.INSTANCE.year()));
+            }
+        });
+        GameHooks.on(GameHooks.SAVE_BEFORE, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new SaveGameEvent(true));
+            }
+        });
+        GameHooks.on(GameHooks.SAVE_AFTER, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new SaveGameEvent(false));
+            }
+        });
+        GameHooks.on(GameHooks.LOAD_BEFORE, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new LoadGameEvent(true));
+            }
+        });
+        GameHooks.on(GameHooks.LOAD_AFTER, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new LoadGameEvent(false));
+            }
+        });
+        GameHooks.on(GameHooks.MENU_VIEW_CHANGED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return;
+                int oldId = intArg(args, 0, Integer.MIN_VALUE);
+                int newId = intArg(args, 1, Integer.MIN_VALUE);
+                ScreenId oldScreen = oldId == Integer.MIN_VALUE ? null : safeScreen(oldId);
+                ScreenId newScreen = newId == Integer.MIN_VALUE ? null : safeScreen(newId);
+                if (oldId != Integer.MIN_VALUE) {
+                    rt.events.fire(new MenuCloseEvent(oldScreen, oldId));
+                }
+                if (newId != Integer.MIN_VALUE) {
+                    rt.events.fire(new MenuOpenEvent(newScreen, newId));
+                }
+            }
+        });
+        GameHooks.on(GameHooks.MENU_ELEMENT_CLICK, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null) return;
+                rt.events.fire(new NativeElementClickEvent(arg(args, 0), arg(args, 2), intArg(args, 1, -1),
+                        stringArg(args, 3, ""), stringArg(args, 4, "")));
+            }
+        });
+        GameHooks.on(GameHooks.WAR_DECLARED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new WarDeclaredEvent(intArg(args, 0, -1), intArg(args, 1, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.PEACE_MADE, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new PeaceMadeEvent(stringArg(args, 0, "")));
+            }
+        });
+        GameHooks.on(GameHooks.DIPLOMACY_ACTION, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new DiplomacyActionEvent(stringArg(args, 0, ""),
+                        intArg(args, 1, -1), intArg(args, 2, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.BUILDING_QUEUED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BuildingQueuedEvent(provinceId(arg(args, 0)),
+                        intArg(args, 1, -1), intArg(args, 2, -1)));
+            }
+        });
+        GameHooks.on(GameHooks.BUILDING_COMPLETED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new BuildingCompletedEvent(provinceId(arg(args, 0)),
+                        intField(arg(args, 1), "getBuilding", "building", -1),
+                        intField(arg(args, 1), "getBuildingID", "buildingID", -1)));
+            }
+        });
+        GameHooks.on(GameHooks.RECRUIT_QUEUED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new RecruitQueuedEvent(intField(arg(args, 0), "getCivID", "iCivID", -1),
+                        intField(arg(args, 1), "getProvinceID", "provinceID", -1),
+                        intField(arg(args, 1), "getUnitID", "unitID", -1),
+                        intField(arg(args, 1), "getArmyID", "armyID", -1)));
+            }
+        });
+        GameHooks.on(GameHooks.ARMY_MOVE_ORDERED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) rt.events.fire(new ArmyMoveOrderedEvent(intField(arg(args, 0), "getCivID", "iCivID", -1),
+                        intArg(args, 1, -1), intArg(args, 2, -1), stringArg(args, 3, ""),
+                        intArg(args, 4, 0), intArg(args, 5, 0)));
+            }
+        });
+    }
+
+    private static ScreenId safeScreen(int viewId) {
+        try {
+            return NativeBridge.fromViewId(viewId);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Object arg(Object[] args, int index) {
+        return args != null && index >= 0 && index < args.length ? args[index] : null;
+    }
+
+    private static int intArg(Object[] args, int index, int fallback) {
+        Object v = arg(args, index);
+        return v instanceof Number ? ((Number) v).intValue() : fallback;
+    }
+
+    private static String stringArg(Object[] args, int index, String fallback) {
+        Object v = arg(args, index);
+        return v == null ? fallback : String.valueOf(v);
+    }
+
+    static int provinceId(Object province) {
+        if (province == null) return -1;
+        try {
+            Field f = province.getClass().getDeclaredField("iProvinceID");
+            f.setAccessible(true);
+            return f.getInt(province);
+        } catch (Throwable ignored) {
+        }
+        try {
+            Method m = province.getClass().getMethod("getProvinceID");
+            m.setAccessible(true);
+            Object v = m.invoke(province);
+            return v instanceof Number ? ((Number) v).intValue() : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    static int intField(Object obj, String getter, String field, int fallback) {
+        if (obj == null) return fallback;
+        try {
+            Method m = obj.getClass().getMethod(getter);
+            m.setAccessible(true);
+            Object v = m.invoke(obj);
+            if (v instanceof Number) return ((Number) v).intValue();
+        } catch (Throwable ignored) {
+        }
+        try {
+            Field f = obj.getClass().getDeclaredField(field);
+            f.setAccessible(true);
+            Object v = f.get(obj);
+            if (v instanceof Number) return ((Number) v).intValue();
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
+    public static SheepApiRuntime get() {
+        return INSTANCE;
+    }
+
+    public static EventBusImpl eventsInternal() {
+        SheepApiRuntime rt = INSTANCE;
+        return rt == null ? null : rt.events;
+    }
+
+    public static Scheduler schedulerInternal() {
+        SheepApiRuntime rt = INSTANCE;
+        return rt == null ? null : rt.scheduler;
+    }
+
+    public LoaderContext context() {
+        return context;
+    }
+
+    // ------------------------------------------------------------------
+    // Mixin callbacks
+    // ------------------------------------------------------------------
+
+    /** Injected at AA_Game.create() RETURN. */
+    public static void onGameReady() {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt == null) {
+            return;
+        }
+        UiRuntime.onGameReady();
+        rt.events.fire(GameReadyEvent.INSTANCE);
+    }
+
+    /** Injected at AA_Game.render() RETURN. */
+    public static void onFrame() {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt == null) {
+            return;
+        }
+        rt.frames++;
+        try {
+            rt.scheduler.tick();
+        } catch (Throwable t) {
+            rt.context.logger().error("Scheduler tick failed", t);
+        }
+        try {
+            UiRuntime.onFrame();
+        } catch (Throwable t) {
+            rt.context.logger().error("UI frame failed", t);
+        }
+        rt.events.fire(new FrameEvent(rt.frames));
+    }
+
+    /** Injected at AA_Game.dispose() HEAD. */
+    public static void onShutdown() {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt == null) {
+            return;
+        }
+        try {
+            UiRuntime.onShutdown();
+        } catch (Throwable ignored) {
+        }
+        rt.events.fire(GameShutdownEvent.INSTANCE);
+    }
+
+    public static void onDateChanged(int turn, int day, int month, int year) {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt != null) {
+            rt.events.fire(new DateChangedEvent(turn, day, month, year));
+        }
+    }
+
+    public static void onMonthChanged(int turn) {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt != null) {
+            rt.events.fire(new MonthChangedEvent(turn));
+        }
+    }
+
+    public static void onYearChanged(int turn) {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt != null) {
+            rt.events.fire(new YearChangedEvent(turn));
+        }
+    }
+
+    /** Called by MixinGameEconomy; listeners may mutate the event value. */
+    public static float onEconomyIncome(int civId, float income) {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt == null) {
+            return income;
+        }
+        EconomyIncomeEvent event = new EconomyIncomeEvent(civId, income);
+        rt.events.fire(event);
+        return event.income();
+    }
+
+    public static void onScreenOpen(sheep.api.ui.ScreenId id) {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt != null) {
+            rt.events.fire(new ScreenOpenEvent(id));
+        }
+    }
+
+    public static void onScreenClose(sheep.api.ui.ScreenId id) {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt != null) {
+            rt.events.fire(new ScreenCloseEvent(id));
+        }
+    }
+
+    public static void onNativeScreenChanged(int viewId, sheep.api.ui.ScreenId id) {
+        SheepApiRuntime rt = INSTANCE;
+        if (rt != null) {
+            rt.events.fire(new NativeScreenChangedEvent(viewId, id));
+        }
+    }
+
+    /** Reads Game_Calendar.TURN_ID through reflection (used by Mixins without game class imports). */
+    public static int currentTurn() {
+        Class<?> cal = Calendar.calendarClass();
+        return GameReflect.intField(cal, "TURN_ID", -1);
+    }
+}

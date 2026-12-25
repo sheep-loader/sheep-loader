@@ -1,0 +1,238 @@
+package sheep.loader;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import sheep.loader.adapter.Adapter;
+import sheep.loader.log.SheepLog;
+import sheep.loader.mod.ModConfig;
+import sheep.loader.mod.ModResolution;
+import sheep.loader.mod.ModResolver;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ModResolverTest {
+    @TempDir
+    Path tmp;
+
+    private static Adapter adapter() {
+        return Adapter.fromJson("{adapterId:'test-adapter', gameVersion:'test-game', exeSha256:'deadbeef', loaderApi:'0.1.0', "
+                + "classHashes:{'a/b/C':'abc'}, hooks:[]}");
+    }
+
+    private SheepLog newLog() {
+        return new SheepLog(tmp.resolve("logs-" + System.nanoTime()), "test", false);
+    }
+
+    private Path dataMod(String dirName, String id, String version, String extraJson) throws IOException {
+        Path dir = tmp.resolve("sheep-mod").resolve(dirName);
+        Files.createDirectories(dir);
+        String json = "{id:'" + id + "', version:'" + version + "'" + (extraJson == null || extraJson.isEmpty() ? "" : "," + extraJson) + "}";
+        Files.write(dir.resolve("mod.json"), json.getBytes(StandardCharsets.UTF_8));
+        return dir;
+    }
+
+    private Path codeJar(String fileName, String id, String version, String entryClass, String... classEntries) throws IOException {
+        Path jar = tmp.resolve("sheep-mod").resolve(fileName);
+        Files.createDirectories(jar.getParent());
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
+            zip.putNextEntry(new ZipEntry("mod.json"));
+            String manifest = "{id:'" + id + "', version:'" + version + "', entrypoints:{main:'" + entryClass + "'}}";
+            zip.write(manifest.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            for (String entry : classEntries) {
+                zip.putNextEntry(new ZipEntry(entry));
+                zip.write(new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE});
+                zip.closeEntry();
+            }
+        }
+        return jar;
+    }
+
+    private static List<String> ids(ModResolution r) {
+        List<String> ids = new ArrayList<String>();
+        for (int i = 0; i < r.ordered.size(); i++) {
+            ids.add(r.ordered.get(i).id);
+        }
+        return ids;
+    }
+
+    @Test
+    void ordersByDependenciesLoadAfterPriorityAndConfig() throws IOException {
+        SheepLog log = newLog();
+        dataMod("a", "mod.a", "1.0.0", "");
+        dataMod("b", "mod.b", "1.0.0", "loadAfter:['mod.a'], priority:-10");
+        dataMod("c", "mod.c", "1.0.0", "dependencies:{'mod.a':'>=1.0.0'}, priority:-20");
+        dataMod("d", "mod.d", "1.0.0", "loadAfter:['mod.c']");
+        ModConfig config = ModConfig.defaults();
+        ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), config, log);
+        assertEquals(Arrays.asList("mod.a", "mod.c", "mod.b", "mod.d"), ids(r));
+        assertTrue(r.errors.isEmpty(), r.errors.toString());
+        log.close();
+    }
+
+    @Test
+    void configDisablesModsAndAddsOrderingEdges() throws IOException {
+        SheepLog log = newLog();
+        dataMod("a", "mod.a", "1.0.0", "");
+        dataMod("b", "mod.b", "1.0.0", "dependencies:{'mod.a':'*'}");
+        dataMod("c", "mod.c", "1.0.0", "");
+        dataMod("e", "mod.e", "1.0.0", "");
+        Path cfg = tmp.resolve("config.json");
+        Files.write(cfg, "{disabled:['mod.a'], order:['mod.e','mod.c']}".getBytes(StandardCharsets.UTF_8));
+        // config.json lives directly under sheep-mod, not tmp root
+        Files.move(cfg, tmp.resolve("sheep-mod").resolve("config.json"));
+        ModConfig config = ModConfig.load(tmp.resolve("sheep-mod"), log);
+        ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), config, log);
+        assertEquals(Arrays.asList("mod.e", "mod.c"), ids(r));
+        assertTrue(r.disabledByConfig.contains("mod.a"));
+        assertTrue(r.errors.containsKey("mod.b"));
+        assertTrue(r.errors.get("mod.b").contains("disabled"), r.errors.get("mod.b"));
+        log.close();
+    }
+
+    @Test
+    void rejectsMissingWrongVersionCyclesAndIncompatibleMods() throws IOException {
+        SheepLog log = newLog();
+        dataMod("a", "mod.a", "1.0.0", "");
+        dataMod("missing", "mod.missing", "1.0.0", "dependencies:{'mod.nope':'*'}");
+        dataMod("wrongver", "mod.wrongver", "1.0.0", "dependencies:{'mod.a':'>=2.0.0'}");
+        dataMod("c1", "mod.c1", "1.0.0", "loadAfter:['mod.c2']");
+        dataMod("c2", "mod.c2", "1.0.0", "loadAfter:['mod.c1']");
+        dataMod("cdep", "mod.cdep", "1.0.0", "dependencies:{'mod.c1':'*'}");
+        dataMod("badapi", "mod.badapi", "1.0.0", "loaderApi:'^1.0.0'");
+        dataMod("badgame", "mod.badgame", "1.0.0", "game:['other-game']");
+        dataMod("ok", "mod.ok", "1.0.0", "game:['test-game']");
+        dataMod("wild", "mod.wild", "1.0.0", "game:['test-*']");
+        dataMod("wildbad", "mod.wildbad", "1.0.0", "game:['other-*']");
+        ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log);
+        assertEquals(Arrays.asList("mod.a", "mod.ok", "mod.wild"), ids(r));
+        assertTrue(r.errors.get("mod.wildbad").contains("not compatible"), r.errors.toString());
+        assertTrue(r.errors.get("mod.missing").contains("missing dependency"));
+        assertTrue(r.errors.get("mod.wrongver").contains("does not satisfy"));
+        assertTrue(r.errors.get("mod.c1").contains("cycle"));
+        assertTrue(r.errors.get("mod.c2").contains("cycle"));
+        assertTrue(r.errors.containsKey("mod.cdep"));
+        assertTrue(r.errors.get("mod.badapi").contains("loader API"));
+        assertTrue(r.errors.get("mod.badgame").contains("not compatible"));
+        log.close();
+    }
+
+    @Test
+    void validatesCodeJarsAndDuplicateClasses() throws IOException {
+        SheepLog log = newLog();
+        codeJar("good-code.jar", "code.good", "1.0.0", "com.example.Good", "com/example/Good.class");
+        codeJar("dup-code.jar", "code.zzdup", "1.0.0", "com.example.Dup", "com/example/Dup.class", "com/example/Good.class");
+        codeJar("api-bundler.jar", "code.apibad", "1.0.0", "com.example.Bad", "com/example/Bad.class", "sheep/api/SheepMod.class");
+        codeJar("missing-entry.jar", "code.missing", "1.0.0", "com.example.NotThere", "com/example/Other.class");
+        Path broken = tmp.resolve("sheep-mod/broken-dir");
+        Files.createDirectories(broken);
+        Files.write(broken.resolve("mod.json"), "{id:'bad id!', version:'1.0.0'}".getBytes(StandardCharsets.UTF_8));
+        ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log);
+        assertEquals(Arrays.asList("code.good"), ids(r));
+        assertTrue(r.errors.get("code.zzdup").contains("duplicate class com.example.Good"), r.errors.toString());
+        assertTrue(r.errors.get("code.apibad").contains("must not bundle sheep-api"), r.errors.toString());
+        assertTrue(r.errors.get("code.missing").contains("was not found"), r.errors.toString());
+        assertTrue(r.errors.containsKey("broken-dir"));
+        log.close();
+    }
+
+    @Test
+    void acceptsMixinOnlyModsAndRejectsMissingMixinConfigs() throws IOException {
+        SheepLog log = newLog();
+        Path good = tmp.resolve("sheep-mod/mixin-only.jar");
+        Files.createDirectories(good.getParent());
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(good))) {
+            zip.putNextEntry(new ZipEntry("mod.json"));
+            zip.write("{id:'mixin.only', version:'1.0.0', loaderApi:'^0.6.0', mixins:['mixin.only.mixins.json']}".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("mixin.only.mixins.json"));
+            zip.write("{}".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("com/example/mixin/MyMixin.class"));
+            zip.write(new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE});
+            zip.closeEntry();
+        }
+        Path bad = codeJar("mixin-missing.jar", "mixin.missing", "1.0.0", "com.example.Nope", "com/example/Nope.class");
+        // Rewrite manifest with mixins but without the referenced resource.
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(bad))) {
+            zip.putNextEntry(new ZipEntry("mod.json"));
+            zip.write("{id:'mixin.missing', version:'1.0.0', loaderApi:'^0.6.0', mixins:['missing.mixins.json']}".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        ModConfig config = ModConfig.defaults();
+        // Use a helper adapter compatible with the current loader API version.
+        Adapter adapter = Adapter.fromJson("{adapterId:'test-adapter', gameVersion:'test-game', exeSha256:'deadbeef', loaderApi:'0.6.0', "
+                + "classHashes:{'a/b/C':'abc'}, hooks:[]}");
+        ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter, config, log);
+        assertTrue(ids(r).contains("mixin.only"), r.errors.toString());
+        assertTrue(r.errors.get("mixin.missing").contains("mixin config 'missing.mixins.json' was not found"), r.errors.toString());
+        log.close();
+    }
+
+    @Test
+    void ignoresJarFilesWithExtraSuffixesAfterJar() throws IOException {
+        Path sheepHome = tmp.resolve("sheep-mod");
+        SheepLog log = newLog();
+        // Valid folder mod
+        dataMod("folder-mod", "mod.folder", "1.0.0", "");
+        // Valid jar mod
+        Path goodJar = codeJar("good.jar", "mod.good", "1.0.0", "com.example.Good", "com/example/Good.class");
+        // Files that look like jars but have an extra suffix must not be recognized, even with mod.json inside.
+        for (String name : new String[]{"disabled.jar.xxx", "backup.jar.bak", "old.jar.disabled", "renamed.JAR.xxx"}) {
+            Path fake = sheepHome.resolve(name);
+            try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(fake))) {
+                zip.putNextEntry(new ZipEntry("mod.json"));
+                zip.write(("{id:'fake." + name.replace('.', '_') + "', version:'1.0.0'}").getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        ModResolution r = ModResolver.resolve(sheepHome, adapter(), ModConfig.defaults(), log);
+        assertEquals(Arrays.asList("mod.folder", "mod.good"), ids(r));
+        assertTrue(r.errors.isEmpty(), r.errors.toString());
+        assertFalse(ModResolver.isJarModFileName("xxx.jar.xxx"));
+        assertFalse(ModResolver.isJarModFileName("xxx.jar.bak"));
+        assertTrue(ModResolver.isJarModFileName("xxx.jar"));
+        assertTrue(ModResolver.isJarModFileName("XXX.JAR"));
+        assertNotNull(goodJar);
+        log.close();
+    }
+
+    @Test
+    void duplicateModIdsAreReportedAndFirstWins() throws IOException {
+        SheepLog log = newLog();
+        dataMod("first", "mod.same", "1.0.0", "");
+        dataMod("second", "mod.same", "1.0.0", "");
+        ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log);
+        assertEquals(Arrays.asList("mod.same"), ids(r));
+        assertTrue(r.errors.get("second").contains("duplicate mod id"), r.errors.toString());
+        log.close();
+    }
+
+    @Test
+    void loadsBundledAdapterForKnownExecutableHash() {
+        Adapter a = Adapter.forExe(ModResolverTest.class.getClassLoader(),
+                "df18d075d69daa917696dbc1c39152310cd87a961786251dd64d656149af6153");
+        assertNotNull(a, "adapter resource should be packaged in the agent test classpath");
+        assertEquals("aoh3-win32-20241021", a.adapterId);
+        assertTrue(a.classHashes.containsKey("aoc/kingdoms/lukasz/jakowski/AA_Game"));
+        assertFalse(a.requiredHookIds().isEmpty());
+        assertNull(Adapter.forExe(ModResolverTest.class.getClassLoader(), "0000"));
+
+        Adapter b = Adapter.forExe(ModResolverTest.class.getClassLoader(),
+                "7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc");
+        assertNotNull(b, "adapter for the 2024-10-25 build should be packaged too");
+        assertEquals("aoh3-win32-20241025", b.adapterId);
+        assertEquals(28748676L, b.exeSize);
+        assertTrue(b.gameVersion.startsWith("aoh3-win32-"));
+    }
+}

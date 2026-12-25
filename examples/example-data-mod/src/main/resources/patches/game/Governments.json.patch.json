@@ -1,0 +1,10 @@
+{
+  "target": "game/Governments.json",
+  "ops": [
+    {
+      "op": "set",
+      "path": "$.Government[0].Name",
+      "value": "Democracy (Sheep Mod)"
+    }
+  ]
+}
