@@ -70,8 +70,34 @@ public final class UiRuntime {
         return UI;
     }
 
+    public static final String EASTER_EGG_8218_OVERLAY_ID = "sheep.ui.easteregg.8218";
+
     public static void onGameReady() {
         UI.gameReady = true;
+    }
+
+    /** Hidden easter egg: opens a centered modal window showing 8218. */
+    public static void show8218Window() {
+        UI.addOverlay(EASTER_EGG_8218_OVERLAY_ID, UiLayer.MODAL, new UiOverlay() {
+            @Override
+            public Actor createActor(final UiContext ctx) {
+                Table root = new Table(ctx.kit().skin());
+                root.setFillParent(true);
+                root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0f, 0f, 0f, 0.45f)));
+                Window window = ctx.kit().window("8218");
+                Label big = ctx.kit().title("8218");
+                big.setColor(ctx.theme().accent);
+                window.add(big).pad(28f).padBottom(12f).row();
+                window.add(ctx.kit().button("OK", new Runnable() {
+                    @Override public void run() {
+                        UI.removeOverlay(EASTER_EGG_8218_OVERLAY_ID);
+                    }
+                })).width(160f).height(46f).padBottom(14f).row();
+                window.pack();
+                root.add(window);
+                return root;
+            }
+        });
     }
 
     public static void onFrame() {

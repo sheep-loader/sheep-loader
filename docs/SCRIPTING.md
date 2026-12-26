@@ -1,4 +1,4 @@
-# Sheep 脚本 Mod（JavaScript，0.9.1）
+# Sheep 脚本 Mod（JavaScript，0.9.2）
 
 不想写 Java 也可以做代码 mod：脚本 mod 是普通的数据 mod（文件夹或 `.jar`），在 `mod.json` 中用 `scripts` 声明一个或多个 JS 文件，通过游戏自带 JRE 8 中的 Nashorn 引擎运行，无需编译。
 
@@ -22,9 +22,9 @@ my-script-mod/
   "id": "example.my_script",
   "name": "My Script Mod",
   "version": "1.0.0",
-  "loaderApi": "^0.9.1",
+  "loaderApi": "^0.9.2",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.9.1" },
+  "dependencies": { "sheep.api": "^0.9.2" },
   "scripts": ["scripts/main.js"]
 }
 ```

@@ -3,10 +3,10 @@
   "id": "sheep.example.script",
   "name": "Sheep Example Script Mod",
   "version": "1.0.0",
-  "loaderApi": "^0.9.1",
+  "loaderApi": "^0.9.2",
   "game": ["aoh3-win32-*"],
   "dependencies": {
-    "sheep.api": "^0.9.1"
+    "sheep.api": "^0.9.2"
   },
   "scripts": ["scripts/main.js"]
 }

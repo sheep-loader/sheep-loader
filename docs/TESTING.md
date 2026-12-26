@@ -43,7 +43,7 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 - [ ] 从源码 `examples/example-script-mod/` 复制脚本 mod 到 `sheep-mod/`（或自写），用 `check-mod` 通过；启动日志出现 `Loaded script mod script <mod>:scripts/main.js`；原生按钮/脚本事件在实机按 3.2 项验证。
 - [ ] 原生按钮注入：使用测试 mod 在 `MAIN_MENU` 注册 `NativeUi.addButton`，实机确认按钮出现并可点击；关闭后按钮从当前菜单移除。
 
-## 2.6 0.9.1 新增能力预检
+## 2.6 0.9.2 新增能力预检
 
 - [ ] `report` 生成包包含 `state/recovery.json`（存在时）、`reports/selftest-report.json`（运行过自测后）、`workshop.txt`；`doctor` 对 `recovery-needed` 给出提示。
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。

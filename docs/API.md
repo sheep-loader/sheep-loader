@@ -1,4 +1,4 @@
-# Sheep API 0.9.1
+# Sheep API 0.9.2
 
 > 平台能力矩阵（PC vs Android、脚本/Mixin/原生按钮/真机验收状态）见 [PLATFORMS.md](PLATFORMS.md)；函数表网页见 `site/sheep-api/index.html`。
 
@@ -13,7 +13,7 @@ sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、动
 `sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
 
 ```json
-"dependencies": { "sheep.api": "^0.9.1" }
+"dependencies": { "sheep.api": "^0.9.2" }
 ```
 
 ---
@@ -39,9 +39,9 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
   "schema": 2,
   "id": "example.my_mod",
   "version": "1.0.0",
-  "loaderApi": "^0.9.1",
+  "loaderApi": "^0.9.2",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.9.1" },
+  "dependencies": { "sheep.api": "^0.9.2" },
   "entrypoints": { "main": "com.example.MyMod" },
   "mixins": ["example.my_mod.mixins.json"]
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2 — metadata-triggered 8218 easter egg
+- Added a hidden metadata-triggered easter egg: when an active mod's manifest has name `8218` and a truthy `rainfall` flag (`"rainfall": true`, nested `metadata.rainfall`, or a literal `rainfall=true` value), a centered modal window showing `8218` opens once after `GameReady`; the flag is carried through `ModInfo`, and disabled/safe-mode mods or other names do not trigger it.
+- Version metadata synced to **0.9.2** across `pom.xml`, loader/API/installer constants, adapters' `loaderApi`, examples, current-version docs, packaging scripts and the generated function-table site.
+- Added tests for metadata flag parsing, trigger matching and the UI overlay; existing `0.9.x` `loaderApi` compatibility is unchanged.
+
 ## 0.9.1 — version sync & contribution policy
 - Bumped loader/API/packaging metadata to **0.9.1** across `pom.xml`, `Adapter.LOADER_VERSION`/`API_VERSION`, `SheepApi.API_VERSION`, installer constants, adapters' `loaderApi`, examples, current-version docs, packaging scripts and the generated function-table site.
 - Added `CONTRIBUTING.md`: advance notice to `sheep_mc` is required before major modifications, core loader/Hook/Mixin pipeline changes, or route/architecture changes.
