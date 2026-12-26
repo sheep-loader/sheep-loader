@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 — version sync & contribution policy
+- Bumped loader/API/packaging metadata to **0.9.1** across `pom.xml`, `Adapter.LOADER_VERSION`/`API_VERSION`, `SheepApi.API_VERSION`, installer constants, adapters' `loaderApi`, examples, current-version docs, packaging scripts and the generated function-table site.
+- Added `CONTRIBUTING.md`: advance notice to `sheep_mc` is required before major modifications, core loader/Hook/Mixin pipeline changes, or route/architecture changes.
+- Fixed `OverlayEngine.affects()` for libGDX `I18NBundle` extension-less base handles (e.g. `game/languages/Bundle`): when an overlay contributes `Bundle.properties` / `Bundle_*.properties` siblings, the base handle is now wrapped so locale lookups see the overlay; regression assertions added in `OverlayEngineTest`.
+- No API signature changes. Existing mods declaring `loaderApi: "^0.9.0"` remain compatible under SemVer (`>=0.9.0 <0.10.0`).
+
 ## 0.9.0 — 1.0 readiness: selftest/recovery, mobile GUI, hot reload & mod distribution
 - **Self-test & crash recovery**: built-in `SelfTest` (`SelfTest` button in in-game Mod Manager, `SheepApi.runSelfTest()`) writes `.sheep/reports/selftest-report.json`; loader counts consecutive init failures (`recovery.json`), writes `recovery-needed` after 2 failures and `sheep-play`/`sheep-play-debug` scripts automatically launch in safe mode for that run; installer backs up previous `.sheep` to `.sheep/backup` before upgrades and adds `rollback`; `doctor`/`report` include recovery/selftest data.
 - **Mobile productization**: `sheep-mobile-patcher` now opens a standalone Swing GUI with no args or `gui` (file pickers, compatibility check, patch+sign, mod pack conversion, keystore/key folder); version line synced to 0.9.0; docs updated.

@@ -1,4 +1,4 @@
-# Sheep Mod Loader 0.9.0 for Age of History 3
+# Sheep Mod Loader 0.9.1 for Age of History 3
 
 Fabric 风格的《文明时代 3 / Age of History 3》mod 加载器：
 
@@ -26,7 +26,7 @@ Fabric 风格的《文明时代 3 / Age of History 3》mod 加载器：
 ## 1. 发布包结构
 
 ```text
-sheep-loader-0.9.0/
+sheep-loader-0.9.1/
 ├─ install.bat / uninstall.bat      # Windows 安装/卸载
 ├─ install.sh  / uninstall.sh       # Linux（游戏由 Wine 运行）
 ├─ sheep-installer.jar              # GUI 管理器（双击）+ install/status/doctor/launch/check-update/gui 等命令
@@ -157,7 +157,7 @@ sheep-mod/
 ```text
 Registered Mixin config sheep-api.mixins.json from sheep.api
 Mixin subsystem ready
-Mod initializer finished: sheep.api 0.9.0 (sheep.api.SheepApiMod)
+Mod initializer finished: sheep.api 0.9.1 (sheep.api.SheepApiMod)
 Game ready (mods active=1, mixin configs=1)
 FrameEvent: frames=1
 ```
@@ -169,6 +169,7 @@ FrameEvent: frames=1
 ## 2.6 版本变更与源码仓库说明
 
 - **0.6.1（Steam 正版支持）**：新增 `GameTarget` 自动识别 Steam `game.jar`（优先）或旧版 `aoh3.exe`；内置 `aoh3-win32-20261219` 适配器；安装器状态记录 `launchFile`；启动脚本/安装脚本自动适配 `game.jar`。
+- **0.9.1（版本同步、贡献要求与语言覆盖修复）**：PC 主仓库版本号从 0.9.0 同步到 0.9.1（`pom.xml`、加载器/API/安装器常量、适配器 `loaderApi`、示例、当前版本文档、打包脚本与函数表站点）；新增 `CONTRIBUTING.md`，明确大幅修改、核心加载器/Hook/Mixin 管线修改、路线修改前需通知 `sheep_mc`；修复 `OverlayEngine.affects()` 对 libGDX `I18NBundle` 无扩展名基础句柄（如 `game/languages/Bundle`）的覆盖检测，使 `Bundle.properties` / `Bundle_*.properties` 语言覆盖能被 locale 查找命中；无 API 签名变更，已有 `loaderApi: "^0.9.0"` mod 仍兼容。
 - **0.9.0（1.0 就绪：自测/恢复、手机端 GUI、热重载与 mod 分发）**：
   - **自测与崩溃恢复**：内置 `SelfTest`（游戏内 Mod Manager 的 Self-Test 按钮或 `SheepApi.runSelfTest()`）写 `.sheep/reports/selftest-report.json`；加载器记录连续启动失败次数（`recovery.json`），连续 2 次失败后写 `recovery-needed`，`sheep-play`/`sheep-play-debug` 下次自动以安全模式启动并在成功后清除；安装升级前备份旧 `.sheep` 到 `.sheep/backup`，新增 `rollback` 命令恢复上一版；`doctor`/`report` 包含恢复与自测信息。
   - **手机端产品化**：`sheep-mobile-patcher` 新增独立 Swing GUI（无参数或 `gui` 启动）：选 APK/输出/keystore、检测兼容性、改包并签名、`pack-mod` 转换、打开密钥目录；手机端仓库版本线同步到 0.9.0。
@@ -236,7 +237,7 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-也可以直接从本机已有的 0.9.0 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
+也可以直接从本机已有的 0.9.1 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
 
 ## 3. 0.5.1 已实现能力
 
@@ -261,7 +262,7 @@ done
 
 ### `sheep-api`（当前实现范围）
 
-> 0.9.0 新增/变更详见上方 0.9.0 条目与 [docs/API.md](docs/API.md)、[API_COOKBOOK.md](docs/API_COOKBOOK.md)、[RULES.md](docs/RULES.md)。
+> 0.9.1 当前文档与变更详见 [docs/API.md](docs/API.md)、[API_COOKBOOK.md](docs/API_COOKBOOK.md)、[RULES.md](docs/RULES.md) 及上方版本记录。
 
 - 核心：`SheepApi` 门面、`EventBus`（优先级/取消/异常隔离）、`Scheduler`（主线程、延迟/重复帧任务）、`ModConfig`、`LoaderReadyEvent`、`GameReadyEvent`、`FrameEvent`、`GameShutdownEvent`、`DateChangedEvent`、`MonthChangedEvent`、`YearChangedEvent`、`EconomyIncomeEvent`（Mixin 接入 `Game.getIncomeFromEconomy(int)`，可修改返回值）。
 - 0.5.1 核心 Hook 事件（由 `GameHooks` 桥接）：`TurnEndEvent`、`TurnStartEvent`、`SaveGameEvent`、`LoadGameEvent`、`MenuOpenEvent`、`MenuCloseEvent`、`NativeElementClickEvent`、`WarDeclaredEvent`、`PeaceMadeEvent`、`DiplomacyActionEvent`、`BuildingQueuedEvent`、`BuildingCompletedEvent`、`RecruitQueuedEvent`、`ArmyMoveOrderedEvent`。
@@ -277,7 +278,7 @@ done
   - `ScreenRegistry` 整屏替换：`ScreenIds` 逻辑屏幕名 + `MixinMenuManager` 取消原版绘制/点击；支持 `captureAllInput()` 控制是否阻断地图输入；支持 `restore()` 恢复原版。修复切换首帧/初始化失败时的原生界面压制逻辑，避免黑屏。
   - `NativeUi` / `NativeMenu` / `NativeElement` 反射桥接：查看当前活动的原版菜单、读取/修改元素文本、位置、可见性、点击、删除/追加/替换元素；`NativeElement.wrap(raw)` 与 `NativeElementClickEvent`。
   - 事件：`ScreenOpenEvent`、`ScreenCloseEvent`、`NativeScreenChangedEvent`。
-- 0.9.0 文档：`docs/API.md` 为完整接口参考，`docs/API_COOKBOOK.md` 为常见任务代码合集，`docs/SCRIPTING.md` 为 JavaScript 脚本 mod，`docs/RULES.md` 为声明式 JSON 规则，`docs/PLATFORMS.md` 为 PC/Android 平台能力矩阵，`docs/TESTING.md` 为 1.0 手动验收清单；离线函数表网页为 `site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）；mod 格式见 [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md)；数据补丁见 [docs/PATCH_FORMAT.md](docs/PATCH_FORMAT.md)；语言覆盖见 [docs/LANGUAGE_FORMAT.md](docs/LANGUAGE_FORMAT.md)。
+- 0.9.1 文档：`docs/API.md` 为完整接口参考，`docs/API_COOKBOOK.md` 为常见任务代码合集，`docs/SCRIPTING.md` 为 JavaScript 脚本 mod，`docs/RULES.md` 为声明式 JSON 规则，`docs/PLATFORMS.md` 为 PC/Android 平台能力矩阵，`docs/TESTING.md` 为 1.0 手动验收清单；离线函数表网页为 `site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）；mod 格式见 [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md)；数据补丁见 [docs/PATCH_FORMAT.md](docs/PATCH_FORMAT.md)；语言覆盖见 [docs/LANGUAGE_FORMAT.md](docs/LANGUAGE_FORMAT.md)。
 
 ---
 
@@ -306,16 +307,17 @@ done
 - 0.8.5 新能力主机侧验证：Maven 53 个测试全部通过（新增 `ScriptRuntimeTest`：脚本清单读取、目录/JAR 脚本资源、Nashorn 注册事件并取消宣战；`NativeMenuButtonRegistryTest`：ASM 生成原生按钮子类并执行回调）；`HookTransformerTest`/`AdapterGeneratorTest` 覆盖三个构建的 22 个目标类 / 67 条 Hook；`GameContractTest` 扩充 AI/战斗/和平条约/事件触发与结果/原生按钮构造契约；`preflight` 实测能报告无效 JSON 补丁诊断与多 mod 加载顺序冲突；`examples/example-script-mod` 通过 `check-mod`；脚本运行时与原生按钮注入尚未实机验证。
 - 0.9.0 主机侧验证：Maven 56 个测试全部通过（新增 `RuleEngineTest`、`SelfTestTest`、脚本沙箱/Nashorn 测试、ModManagerData 排序测试等）；CLI 实测 `new-mod` 四类型、`check-mod` 脚本/规则示例（0 overlay candidate）、`install-mod`/`registry-install`（含 sha256 校验拒绝）、`keygen`/`sign-mod`/`verify-mod`（篡改后验签失败）、`portable --dry-run`、安装备份/`rollback` 往返与 `doctor` 均符合预期；`preflight` 对非法 JSON 覆盖结果报错；`report` 包含 `workshop.txt`/恢复/备份/自测条目；手机端 `sheep-mobile-patcher` 测试通过（独立 GUI 编译通过，未在桌面/真机上点击验证）。
 - 0.9.0 发布包 SHA-256 见 `dist/sheep-loader-0.9.0-windows-linux.zip.sha256`；Steam 正版目录 `Age_of_History_3_steam/` 已完成安装（`launchFile=game.jar`、`adapter=aoh3-win32-20261219`），`doctor` 返回 `Result: OK`；未自动启动游戏，Steam 版实机启动与新增 Hook/UI/脚本/规则/手机端功能实机交互待用户手动验证。
+- 0.9.1 版本同步验证：Maven 58 个测试全部通过；加载器/API/安装器/适配器/示例/文档/函数表站点版本号统一为 0.9.1；未重新打发布包。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 
 ---
 
-## 5. 已知限制（0.9.0）
+## 5. 已知限制（0.9.1）
 
 - 事件系统已覆盖生命周期、时间/经济、外交、建造、招兵、移动、军队、省份归属/控制、科技、贷款、战斗起止、围城状态/进度、法案、事件决策；更细的战斗内部过程、AI 决策和事件选项结果尚需额外 Hook/适配。
-- 自定义 UI 默认仍是拉丁 `BitmapFont`；中文/自定义 TTF 需设置 `UiTheme.fontPath`（如 `ui.theme().useDefaultCjkFont(26)`）并依赖游戏自带 FreeType；0.9.0 未实机验证字体渲染与新增 UI 交互。
+- 自定义 UI 默认仍是拉丁 `BitmapFont`；中文/自定义 TTF 需设置 `UiTheme.fontPath`（如 `ui.theme().useDefaultCjkFont(26)`）并依赖游戏自带 FreeType；0.9.1 未实机验证字体渲染与新增 UI 交互。
 - 原版 UI 桥接仍是反射适配：`NativeMenu.add/remove` 等直接修改列表，应通过 `NativeUi.enqueue` 在主线程帧边界执行；`ScreenIds` 已映射 Steam 全部 165 个视图字段，旧 2024 构建缺失的新字段运行时会自动忽略。
-- 核心 Hook 与 `Actions` 依赖游戏方法签名/字段反射；0.9.0 新增功能（自测/恢复、热重载、声明式规则、沙箱、便携启动、安装/签名工具、手机 GUI）尚未实机/真机回归，若某项失败应查看 `latest.log` 的 Hook/监听器错误，并用安全模式或 `SHEEP_DISABLE_MODS` 隔离。`GameContractTest` 会在构建期检查三个支持构建的反射目标。
+- 核心 Hook 与 `Actions` 依赖游戏方法签名/字段反射；0.9.1 新增功能（自测/恢复、热重载、声明式规则、沙箱、便携启动、安装/签名工具、手机 GUI）尚未实机/真机回归，若某项失败应查看 `latest.log` 的 Hook/监听器错误，并用安全模式或 `SHEEP_DISABLE_MODS` 隔离。`GameContractTest` 会在构建期检查三个支持构建的反射目标。
 - Mixin/入口类初始化失败会中止带 mod 启动（有意设计，避免 Mixin 半应用）；数据/解析级错误仍按 mod 隔离禁用。
 - 已内置 2024-10-21 / 2024-10-25（`aoh3.exe`）与 2026-12-19 Steam `game.jar` 三个精确适配器；其他新版可用 `gen-adapter` 自动适配。Mixin 直接依赖游戏内部类名/方法，游戏更新后若签名变化需重新适配。
 - 热重载仅覆盖数据/语言 overlay、脚本与声明式规则；Java 类字节码与 Mixin 热替换仍需重启游戏。
@@ -329,7 +331,7 @@ done
 ```bash
 cd sheep-loader
 mvn test                         # 单元测试
-bash scripts/package.sh          # mvn package + 组装 dist/sheep-loader-0.9.0 + 发布守卫
+bash scripts/package.sh          # mvn package + 组装 dist/sheep-loader-0.9.1 + 发布守卫
 ```
 
 模块：
