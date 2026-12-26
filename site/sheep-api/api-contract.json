@@ -2,13 +2,147 @@
   "meta": {
     "name": "Sheep API Function Reference",
     "version": "0.9.0",
-    "generatedAt": "2026-12-26 22:01",
+    "generatedAt": "2026-12-27 01:37",
     "platforms": [
       "PC",
       "Android"
     ],
-    "source": "sheep-loader site generator"
+    "source": "sheep-loader site generator",
+    "sourceCommit": "f7b26ce6c01d70b00307fbf521be87634f54a236"
   },
+  "builds": [
+    {
+      "adapterId": "aoh3-win32-20241025",
+      "fileName": "7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc.json",
+      "exeSha256": "7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc",
+      "exeSize": 28748676,
+      "hookCount": 67,
+      "classCount": 22,
+      "hookSignature": "4294c4a926ff",
+      "requiredHooks": 3,
+      "loaderApi": "0.9.0"
+    },
+    {
+      "adapterId": "aoh3-win32-20261219",
+      "fileName": "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d.json",
+      "exeSha256": "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d",
+      "exeSize": 22480739,
+      "hookCount": 67,
+      "classCount": 22,
+      "hookSignature": "4294c4a926ff",
+      "requiredHooks": 3,
+      "loaderApi": "0.9.0"
+    },
+    {
+      "adapterId": "aoh3-win32-20241021",
+      "fileName": "df18d075d69daa917696dbc1c39152310cd87a961786251dd64d656149af6153.json",
+      "exeSha256": "df18d075d69daa917696dbc1c39152310cd87a961786251dd64d656149af6153",
+      "exeSize": 31075239,
+      "hookCount": 67,
+      "classCount": 22,
+      "hookSignature": "4294c4a926ff",
+      "requiredHooks": 3,
+      "loaderApi": "0.9.0"
+    }
+  ],
+  "featureMatrix": [
+    {
+      "feature": "数据 Mod / JSON 补丁 / 语言覆盖",
+      "pc": "ok",
+      "android": "ok",
+      "note": "共享 sheep-core overlay 与语言合并管线"
+    },
+    {
+      "feature": "声明式 JSON 规则（rules）",
+      "pc": "ok",
+      "android": "ok",
+      "note": "手机端仅对已接入 Hook 触发的事件生效；cancel 仅部分事件可用"
+    },
+    {
+      "feature": "Java API 代码 Mod",
+      "pc": "ok",
+      "android": "ok",
+      "note": "Android 用 pack-mod 转 DEX jar 后由 InMemoryDexClassLoader 加载"
+    },
+    {
+      "feature": "JavaScript 脚本 Mod（scripts / scriptSandbox）",
+      "pc": "ok",
+      "android": "no",
+      "note": "Nashorn / JRE 8，仅桌面 JVM；手机端记录错误并跳过脚本"
+    },
+    {
+      "feature": "Mixin / ASM 任意字节码注入",
+      "pc": "ok",
+      "android": "no",
+      "note": "PC 端 Agent + Mixin；ART 不支持运行时类转换"
+    },
+    {
+      "feature": "ASM 原生按钮注入（NativeUi.addButton）",
+      "pc": "ok",
+      "android": "no",
+      "note": "仅桌面可用；手机端可用共享 Scene2D Ui API"
+    },
+    {
+      "feature": "Scene2D 自定义 UI（overlay / screen / 设置页）",
+      "pc": "ok",
+      "android": "partial",
+      "note": "共享 sheep-api；手机端需真机验证渲染与输入"
+    },
+    {
+      "feature": "原生 UI 桥接 / Mod Manager 面板",
+      "pc": "ok",
+      "android": "partial",
+      "note": "共享 API；手机端原生 View/菜单映射需真机验证"
+    },
+    {
+      "feature": "可取消事件 .cancel()",
+      "pc": "ok",
+      "android": "partial",
+      "note": "PC 核心 Hook 完整接入；手机端 MobileHooks 目前未完整接入可取消包装"
+    },
+    {
+      "feature": "核心 Hook 覆盖",
+      "pc": "ok",
+      "android": "partial",
+      "note": "PC 67 条 / 22 个目标类；Android 固定 33 个 DEX 包装点"
+    },
+    {
+      "feature": "overlay 数据热重载 reloadData()",
+      "pc": "ok",
+      "android": "ok",
+      "note": "手机端 SheepApi.reloadData() / LoaderContext.reloadData() 可用；DEX 类不支持热重载"
+    },
+    {
+      "feature": "脚本热重载 reloadScripts()",
+      "pc": "ok",
+      "android": "no",
+      "note": "依赖 Nashorn；手机端脚本不可用"
+    },
+    {
+      "feature": "规则热重载 reloadRules()",
+      "pc": "ok",
+      "android": "ok",
+      "note": "共享 RuleEngine，PC/Android 可用"
+    },
+    {
+      "feature": "内置自测 runSelfTest()",
+      "pc": "ok",
+      "android": "partial",
+      "note": "共享 SelfTest 并写 selftest-report.json；真机验证待做"
+    },
+    {
+      "feature": "依赖内置 sheep.api",
+      "pc": "ok",
+      "android": "ok",
+      "note": "Android 自动满足 dependencies.sheep.api，无需 sheep-api.jar"
+    },
+    {
+      "feature": "Mixin / 代码 mod 真机/实机验收",
+      "pc": "partial",
+      "android": "partial",
+      "note": "自动化测试通过；Steam 实机交互与 Android 真机验收仍待完成"
+    }
+  ],
   "hooksMeta": {
     "adapterId": "aoh3-win32-20261219",
     "exeSha256": "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d",

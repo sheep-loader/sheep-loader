@@ -119,6 +119,51 @@ class ScriptRuntimeTest {
     }
 
     @Test
+    void scriptFacadeQuotasAndDiagnosticsAreEnforced() throws Exception {
+        CaptureLogger logger = new CaptureLogger();
+        ensureRuntime(tmp, logger);
+        ScriptFacade facade = new ScriptFacade("test.quota", "main.js", logger, 1, 1, 2);
+        facade.log("one");
+        facade.log("two");
+        facade.log("three");
+        assertTrue(logger.lines.contains("[script:test.quota:main.js] one"), logger.lines.toString());
+        assertTrue(logger.lines.contains("[script:test.quota:main.js] two"), logger.lines.toString());
+        assertFalse(logger.lines.contains("[script:test.quota:main.js] three"), logger.lines.toString());
+        assertTrue(logger.lines.stream().anyMatch(s -> s.contains("log quota exceeded")), logger.lines.toString());
+
+        sheep.api.event.Subscription sub = facade.on("frame", new java.util.function.Consumer<Object>() {
+            @Override public void accept(Object event) { }
+        });
+        assertEquals(1, facade.listenerCount());
+        assertThrows(IllegalStateException.class, () -> facade.on("frame", new java.util.function.Consumer<Object>() {
+            @Override public void accept(Object event) { }
+        }));
+        sub.close();
+        assertEquals(0, facade.listenerCount());
+        sheep.api.event.Subscription sub2 = facade.on("frame", new java.util.function.Consumer<Object>() {
+            @Override public void accept(Object event) { }
+        });
+        assertEquals(1, facade.listenerCount());
+
+        sheep.api.core.Scheduler.Cancellable task = facade.scheduleFrames(2, new Runnable() {
+            @Override public void run() { }
+        });
+        assertEquals(1, facade.scheduleCount());
+        assertThrows(IllegalStateException.class, () -> facade.scheduleFrames(2, new Runnable() {
+            @Override public void run() { }
+        }));
+        task.cancel();
+
+        facade.error("boom");
+        assertEquals(1, facade.errorCount());
+        assertEquals("boom", facade.lastError());
+        assertTrue(ScriptRuntime.diagnosticsSummary().contains("active=0"), ScriptRuntime.diagnosticsSummary());
+        facade.dispose();
+        assertEquals(0, facade.listenerCount());
+        sub2.close();
+    }
+
+    @Test
     void sandboxEngineBlocksDangerousJavaTypes() throws Exception {
         CaptureLogger logger = new CaptureLogger();
         ensureRuntime(tmp, logger);

@@ -7,14 +7,35 @@ sync with the current API version and hook list.
 """
 import argparse
 import datetime
+import hashlib
 import html
 import json
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = ROOT / "adapters" / "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d.json"
 API_VERSION = "0.9.0"
+
+FEATURE_MATRIX = [
+    ("数据 Mod / JSON 补丁 / 语言覆盖", "ok", "ok", "共享 sheep-core overlay 与语言合并管线"),
+    ("声明式 JSON 规则（rules）", "ok", "ok", "手机端仅对已接入 Hook 触发的事件生效；cancel 仅部分事件可用"),
+    ("Java API 代码 Mod", "ok", "ok", "Android 用 pack-mod 转 DEX jar 后由 InMemoryDexClassLoader 加载"),
+    ("JavaScript 脚本 Mod（scripts / scriptSandbox）", "ok", "no", "Nashorn / JRE 8，仅桌面 JVM；手机端记录错误并跳过脚本"),
+    ("Mixin / ASM 任意字节码注入", "ok", "no", "PC 端 Agent + Mixin；ART 不支持运行时类转换"),
+    ("ASM 原生按钮注入（NativeUi.addButton）", "ok", "no", "仅桌面可用；手机端可用共享 Scene2D Ui API"),
+    ("Scene2D 自定义 UI（overlay / screen / 设置页）", "ok", "partial", "共享 sheep-api；手机端需真机验证渲染与输入"),
+    ("原生 UI 桥接 / Mod Manager 面板", "ok", "partial", "共享 API；手机端原生 View/菜单映射需真机验证"),
+    ("可取消事件 .cancel()", "ok", "partial", "PC 核心 Hook 完整接入；手机端 MobileHooks 目前未完整接入可取消包装"),
+    ("核心 Hook 覆盖", "ok", "partial", "PC 67 条 / 22 个目标类；Android 固定 33 个 DEX 包装点"),
+    ("overlay 数据热重载 reloadData()", "ok", "ok", "手机端 SheepApi.reloadData() / LoaderContext.reloadData() 可用；DEX 类不支持热重载"),
+    ("脚本热重载 reloadScripts()", "ok", "no", "依赖 Nashorn；手机端脚本不可用"),
+    ("规则热重载 reloadRules()", "ok", "ok", "共享 RuleEngine，PC/Android 可用"),
+    ("内置自测 runSelfTest()", "ok", "partial", "共享 SelfTest 并写 selftest-report.json；真机验证待做"),
+    ("依赖内置 sheep.api", "ok", "ok", "Android 自动满足 dependencies.sheep.api，无需 sheep-api.jar"),
+    ("Mixin / 代码 mod 真机/实机验收", "partial", "partial", "自动化测试通过；Steam 实机交互与 Android 真机验收仍待完成"),
+]
 
 
 def esc(value):
@@ -55,6 +76,44 @@ def load_hooks():
         "hookCount": len(hooks),
         "hooks": hooks,
     }
+
+
+def load_builds():
+    builds = []
+    for path in sorted((ROOT / "adapters").glob("*.json")):
+        try:
+            data = json.loads(read_text(path))
+        except Exception:
+            continue
+        hooks = data.get("hooks", [])
+        canonical_hooks = sorted(
+            hooks,
+            key=lambda h: (h.get("id", ""), h.get("class", ""), h.get("method", ""),
+                           h.get("desc", ""), h.get("at", ""), h.get("handler", ""),
+                           bool(h.get("required", False))),
+        )
+        hook_digest = hashlib.sha256(
+            json.dumps(canonical_hooks, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()[:12]
+        builds.append({
+            "adapterId": data.get("adapterId", path.stem),
+            "fileName": path.name,
+            "exeSha256": data.get("exeSha256", ""),
+            "exeSize": data.get("exeSize", 0),
+            "hookCount": len(hooks),
+            "classCount": len(data.get("classHashes", {})),
+            "hookSignature": hook_digest,
+            "requiredHooks": sum(1 for h in hooks if h.get("required")),
+            "loaderApi": data.get("loaderApi", API_VERSION),
+        })
+    return builds
+
+
+def git_commit():
+    try:
+        return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    except Exception:
+        return "unknown"
 
 
 def load_event_types():
@@ -695,6 +754,48 @@ java -jar sheep-mobile-patcher.jar patch game.apk -o game-sheep.apk
 
 # 3) JVM 代码 mod 转 DEX jar
 java -jar sheep-mobile-patcher.jar pack-mod my-mod.jar -o my-code-mod.jar'''
+    js_snippet = '''// mod.json: "scripts": ["scripts/main.js"]（路径相对 mod 根目录）
+Sheep.on("warDeclare", function (e) {
+    var p = Sheep.playerCivilization();
+    if (p !== null && e.attackerCivId() === p.id()) {
+        e.cancel();
+        Sheep.log("cancelled war by " + p.tag());
+    }
+});
+Sheep.on("turnStart", function (e) {
+    Sheep.scheduleSeconds(1, function () {
+        Sheep.ui().toast("Turn " + e.turn() + " year " + e.year());
+    });
+});'''
+    mixin_snippet = '''@Mixin(AA_Game.class)
+public abstract class ExampleLifecycleMixin {
+    @Inject(method = "create", at = @At("RETURN"))
+    private void sheep$onCreate(CallbackInfo ci) {
+        // 任意方法注入仅 PC（Mixin/ASM）；手机端不可用
+    }
+}'''
+    classification_rows = [
+        ("核心 Hook（已内置）",
+         "67 条 Hook / 22 个目标类；HookTransformer 在三个构建上离线 ASM 校验；通过 GameHooks / SheepApi 事件暴露，部分可取消/可写返回。",
+         "hook-registry / HookTransformerTest / AdapterGeneratorTest / adapters/*.json", "PC（Android 固定 33 个包装点）"),
+        ("Mixin / ASM 任意注入（高级）",
+         "可在任意方法/构造器注入 @Inject/@Redirect 等，或写自定义 ASM mod；不做逐方法预校验，需要开发者自己验证描述符与兼容性。",
+         "SpongePowered Mixin + mod.json mixins 配置（不是预置函数表条目）", "仅 PC"),
+        ("反射调用（API / Actions / GameContractTest）",
+         "由 sheep-api 的 Actions、访问器、ContentLookup、UI 桥接通过反射调用；GameContractTest 对三个支持构建校验硬编码类/字段/方法签名。",
+         "SheepApi / Actions / ContentLookup / GameContractTest", "PC + Android 共享基线（部分依赖真机）"),
+        ("缺失 / 不兼容",
+         "必需 Hook 缺失则安装器拒绝安装/改包；旧构建缺失的新 ScreenIds 字段运行时忽略；Android 未包装的 Hook/可取消事件视为缺失。",
+         "AdapterGenerator / GameContractTest / hooks required 标记", "按构建/平台不同"),
+    ]
+    classification_table = render_table(
+        ["接入方式", "说明", "当前数据来源 / 校验", "平台"],
+        [{
+            "platform": "both",
+            "search": f"{c[0]} {c[1]} {c[2]} {c[3]}",
+            "cells": [f"<b>{esc(c[0])}</b>", esc(c[1]), f"<code>{esc(c[2])}</code>", esc(c[3])],
+        } for c in classification_rows]
+    )
 
     for_developers = [
         ("Java 代码 mod", "实现 `ModInitializer.onLoad`，监听事件、调用 `Actions`/访问器/UI；发布为 jar 或文件夹 mod。", "both"),
@@ -707,6 +808,55 @@ java -jar sheep-mobile-patcher.jar pack-mod my-mod.jar -o my-code-mod.jar'''
         f'<h3>{esc(title)} {platform_badge(p)}</h3><p>{inline_code(text)}</p></article>'
         for title, text, p in for_developers
     )
+
+    # ---------------- Platform capability matrix ----------------
+    def matrix_badge(state):
+        if state == "ok":
+            return '<span class="badge both">✅ 可用</span>'
+        if state == "no":
+            return '<span class="badge no">❌ 不支持</span>'
+        return '<span class="badge partial">⚠️ 部分 / 待验证</span>'
+
+    matrix_rows = []
+    for feature, pc_state, android_state, note in FEATURE_MATRIX:
+        matrix_rows.append({
+            "platform": "both",
+            "search": f"{feature} PC Android {note}",
+            "cells": [
+                f"<b>{esc(feature)}</b>",
+                matrix_badge(pc_state),
+                matrix_badge(android_state),
+                esc(note),
+            ],
+        })
+    feature_matrix_table = render_table(["能力 / 特性", "PC", "Android", "说明"], matrix_rows)
+
+    # ---------------- Builds / checksums ----------------
+    builds = data.get("builds", [])
+    build_rows = []
+    for b in builds:
+        build_rows.append({
+            "platform": "pc",
+            "search": f"{b['adapterId']} {b['fileName']} {b['exeSha256']} {b['hookCount']} {b['classCount']}",
+            "cells": [
+                f"<code class='sig'>{esc(b['adapterId'])}</code>",
+                f"<code class='desc-code'>{esc(b['fileName'])}</code>",
+                f"<span class='ret'>{b['exeSize']:,} B</span>",
+                f"<code class='desc-code' title='{esc(b['exeSha256'])}'>{esc(b['exeSha256'][:16])}…</code>",
+                f"<span>{b['hookCount']} 条 / {b['classCount']} 类</span>",
+                f"<span class='ret'>{b['requiredHooks']} 必需</span>",
+                f"<code title='Hook 定义摘要'>{esc(b['hookSignature'])}</code>",
+            ],
+        })
+    builds_table = render_table(["适配器 / 构建", "文件", "大小", "SHA-256（前缀）", "Hook / 目标类", "必需 Hook", "Hook 签名摘要"], build_rows)
+    distinct_hook_sigs = len({b["hookSignature"] for b in builds})
+    if len(builds) > 1 and distinct_hook_sigs == 1:
+        build_note = ("三个支持构建的 Hook 定义完全一致（同一 Hook 签名摘要），共 "
+                      f"{builds[0]['hookCount']} 条 Hook / {builds[0]['classCount']} 个目标类；真实差异在游戏文件哈希、"
+                      "可选反射目标（ScreenIds / GameContractTest）及 Android 端固定 33 个 Hook 包装点。")
+    else:
+        build_note = f"共扫描到 {len(builds)} 个适配器，{distinct_hook_sigs} 种不同的 Hook 定义签名；请按构建查看差异。"
+    source_commit = data["meta"].get("sourceCommit", "unknown")
 
     # ---------------- Template ----------------
     data_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -766,7 +916,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation M
 .section { margin: 30px 0 0; scroll-margin-top: 74px; }
 .section-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
 .section-head h2 { margin: 0; font-size: 21px; letter-spacing: -.2px; }
-.section head .anchor { color: #94a3b8; font-weight: 400; font-size: 15px; }
+.section-head .anchor { color: #94a3b8; font-weight: 400; font-size: 15px; }
 .section-desc { margin: 0 0 12px; color: var(--muted); }
 .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 12px 0 16px; }
 .quick-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
@@ -794,6 +944,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
 .badge.android { background: #dcfce7; color: #166534; }
 .badge.partial { background: var(--amber-bg); color: var(--amber); }
 .badge.cancel { background: var(--red-bg); color: var(--red); }
+.badge.no { background: var(--red-bg); color: var(--red); }
 .badge.req { background: #ede9fe; color: #5b21b6; }
 .muted { color: #94a3b8; }
 .type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
@@ -843,6 +994,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
   <nav id="nav">
     <div class="nav-title">文档</div>
     <a href="#overview">概览与入口</a>
+    <a href="#matrix">平台能力矩阵</a>
     <a href="#quickstart">快速开始</a>
     <a href="#sheepapi">SheepApi 门面</a>
     <a href="#loader">加载器与基础 API</a>
@@ -858,6 +1010,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
   <div class="side-box">
     <b>Sheep Mod Loader __VERSION__</b><br>
     共享基线：PC + Android<br>
+    源码提交：<code>__SOURCE_COMMIT__</code><br>
     生成时间：__GENERATED__
   </div>
 </aside>
@@ -930,6 +1083,12 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
     </div>
   </section>
 
+  <section class="section" id="matrix">
+    <div class="section-head"><h2>平台能力矩阵（PC vs Android）</h2><span class="anchor">能力 × 平台，避免按 PC 文档写出手机端跑不了的包</span></div>
+    <p class="section-desc">建议 mod 作者先看这张表：PC 完整支持 Mixin/ASM、脚本与 67 条 Hook；Android 为共享基线 + 固定 33 个 DEX 包装点，脚本/Mixin/ASM 原生按钮不可用，部分能力仍需真机验收。</p>
+    __FEATURE_MATRIX_TABLE__
+  </section>
+
   <section class="section" id="quickstart">
     <div class="section-head"><h2>快速开始</h2></div>
     <p class="section-desc">给其他开发者的三种最常见接入方式。示例只作接口演示；实际 mod 需要 <code>mod.json</code>（<code>loaderApi: "^0.9.0"</code>，<code>game</code> 声明对应平台）。</p>
@@ -947,7 +1106,17 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         <div class="code-head"><span>Android 离线部署（公共目录加载 mod）</span><button class="copy-btn" data-copy-target="code-android">复制</button></div>
         <pre id="code-android">__ANDROID_SNIPPET__</pre>
       </div>
+      <div class="code-card">
+        <div class="code-head"><span>JavaScript 脚本 Mod（PC，scripts/）</span><button class="copy-btn" data-copy-target="code-js">复制</button></div>
+        <pre id="code-js">__JS_SNIPPET__</pre>
+      </div>
+      <div class="code-card">
+        <div class="code-head"><span>Mixin 注入模板（仅 PC）</span><button class="copy-btn" data-copy-target="code-mixin">复制</button></div>
+        <pre id="code-mixin">__MIXIN_SNIPPET__</pre>
+      </div>
     </div>
+    <h3 class="subhead">接入方式分类（Hook / Mixin / 反射 / 缺失）</h3>
+    __CLASSIFICATION_TABLE__
   </section>
 
   <section class="section" id="sheepapi">
@@ -1002,6 +1171,10 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
     <div class="section-head"><h2>核心 Hook 目标（PC）</h2><span class="anchor">adapters/__ADAPTER_ID__.json</span></div>
     <p class="section-desc">当前 Steam 2026-12-19 构建适配器（<code>__ADAPTER_SHA__</code>）：<b>__HOOK_COUNT__ 条 Hook / __CLASS_COUNT__ 个目标类</b>。三个支持构建（2024-10-21、2024-10-25、Steam game.jar）均通过离线 ASM 变换校验；hook id 与回调由 <code>SheepHooks</code> 处理。</p>
     <div class="note">Hook id 用于 <code>SheepApi.hooks()</code> 与 <code>HookTransformer</code>；<code>at</code> 为注入点（ENTRY/RETURN），<code>required</code> 为安装器拒绝条件（必需 Hook 缺失则拒绝安装/修改 APK）。</div>
+    <h3 class="subhead">构建与校验信息</h3>
+    <div class="note">__BUILD_NOTE__ 当前文档基于源码提交 <code>__SOURCE_COMMIT__</code> 生成；适配器文件 SHA-256 可在对应 <code>adapters/&lt;sha&gt;.json</code> 中复核。</div>
+    __BUILD_TABLE__
+    <h3 class="subhead">核心 Hook 目标（Steam 2026-12-19 构建）</h3>
     __HOOKS_TABLE__
   </section>
 
@@ -1170,9 +1343,16 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         "__HOOKS_TABLE__": hooks_table,
         "__MOBILE_HOOKS_TABLE__": mobile_hooks_table,
         "__DEVELOPER_CARDS__": developer_cards,
+        "__FEATURE_MATRIX_TABLE__": feature_matrix_table,
+        "__BUILD_TABLE__": builds_table,
+        "__BUILD_NOTE__": esc(build_note),
+        "__SOURCE_COMMIT__": esc(source_commit[:12]),
+        "__CLASSIFICATION_TABLE__": classification_table,
         "__JAVA_SNIPPET__": esc(java_snippet),
         "__RULE_SNIPPET__": esc(rule_snippet),
         "__ANDROID_SNIPPET__": esc(android_snippet),
+        "__JS_SNIPPET__": esc(js_snippet),
+        "__MIXIN_SNIPPET__": esc(mixin_snippet),
         "__DATA_JSON__": data_json,
     }
     for key, value in replacements.items():
@@ -1198,7 +1378,13 @@ def main():
             "generatedAt": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "platforms": ["PC", "Android"],
             "source": "sheep-loader site generator",
+            "sourceCommit": git_commit(),
         },
+        "builds": load_builds(),
+        "featureMatrix": [
+            {"feature": f, "pc": pc, "android": android, "note": note}
+            for (f, pc, android, note) in FEATURE_MATRIX
+        ],
         "hooksMeta": {
             "adapterId": hooks_meta["adapterId"],
             "exeSha256": hooks_meta["exeSha256"],

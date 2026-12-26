@@ -112,3 +112,17 @@ Sheep.on("aiDecision", function (e) {
 - 启动后日志（`sheep-mod/.sheep/logs/latest.log`）出现 `Loaded script mod script <modId>:<file>` 表示脚本加载成功；可在游戏内 Mod Manager（F10）查看日志尾部。
 - 发布前建议先用 `sheep-installer.jar check-mod <script-mod>` 验证 `mod.json` 与依赖。
 - 脚本源码当前无独立压缩/混淆要求；更新脚本后重启游戏即可。
+
+## 6. 配额、隔离与可观测性
+
+每个脚本 `ScriptFacade` 自带基础资源配额，防止单个脚本无限注册监听器/调度任务/刷日志：
+
+| 配额 | 默认值 | 超限行为 |
+|---|---:|---|
+| 每个脚本事件/Hook 订阅数 | 512 | 新订阅抛出 `IllegalStateException: script listener quota exceeded (...)`；关闭订阅会释放计数 |
+| 每个脚本累计调度任务数 | 512 | 新调度抛出 `IllegalStateException: script scheduled-task quota exceeded (...)` |
+| 每个脚本日志条数 | 5000 | 后续日志被抑制，并只写一次 `log quota exceeded (...)` 警告 |
+| 失败计数/最后错误 | 自动记录 | `ScriptFacade.errorCount()/lastError()`；`ScriptRuntime.diagnosticsSummary()` 汇总 `loaded/active/loadFailures/runtimeErrors/lastLoadError/lastRuntimeError`，并显示在 `SelfTest` 的 scripts 检查项中 |
+
+- 脚本加载失败（文件不存在、无 Nashorn 引擎、eval 失败）会记录到 `loadFailureCount` / `lastLoadError`，并保持单脚本隔离；其他脚本与普通 mod 不受影响。
+- **安全边界说明**：`"scriptSandbox": true` 只是 Nashorn `ClassFilter` 白名单，用于降低误用风险，不是强安全边界；脚本运行在游戏同一 JVM 内，不提供 CPU 时间/堆内存硬隔离，也没有无限循环强制终止。请只运行可信来源或经 `sign-mod`/`verify-mod` 校验的脚本；真正不可信脚本需要独立进程/权限隔离，当前不在支持范围。

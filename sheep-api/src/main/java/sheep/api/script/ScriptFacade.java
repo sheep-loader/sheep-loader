@@ -24,11 +24,24 @@ import java.util.function.Predicate;
  * trusted mod code (full Java interop is available through Nashorn).
  */
 public final class ScriptFacade {
+    static final int DEFAULT_MAX_LISTENERS = 512;
+    static final int DEFAULT_MAX_SCHEDULES = 512;
+    static final int DEFAULT_MAX_LOGS = 5000;
+
     private final String modId;
     private final String scriptId;
     private final SheepLogger log;
+    private final int maxListeners;
+    private final int maxSchedules;
+    private final int maxLogs;
     private final List<AutoCloseable> closeables = new ArrayList<AutoCloseable>();
     private final List<Runnable> cancelables = new ArrayList<Runnable>();
+    private int listenerCount;
+    private int scheduleCount;
+    private int logCount;
+    private int errorCount;
+    private String lastError = "";
+    private boolean logQuotaWarned;
     private boolean disposed;
 
     private static final Map<String, Class<?>> EVENT_TYPES = new LinkedHashMap<String, Class<?>>();
@@ -93,24 +106,134 @@ public final class ScriptFacade {
     }
 
     ScriptFacade(String modId, String scriptId, SheepLogger log) {
+        this(modId, scriptId, log, DEFAULT_MAX_LISTENERS, DEFAULT_MAX_SCHEDULES, DEFAULT_MAX_LOGS);
+    }
+
+    /** Test/diagnostic constructor with explicit quotas. */
+    ScriptFacade(String modId, String scriptId, SheepLogger log,
+                 int maxListeners, int maxSchedules, int maxLogs) {
         this.modId = modId;
         this.scriptId = scriptId;
         this.log = log;
+        this.maxListeners = Math.max(0, maxListeners);
+        this.maxSchedules = Math.max(0, maxSchedules);
+        this.maxLogs = Math.max(0, maxLogs);
     }
 
     public String modId() { return modId; }
     public String scriptId() { return scriptId; }
 
+    /** Reserves one script log line; after the quota only one warning is emitted. */
+    private boolean consumeLogQuota() {
+        synchronized (this) {
+            if (logCount < maxLogs) {
+                logCount++;
+                return true;
+            }
+            if (!logQuotaWarned) {
+                logQuotaWarned = true;
+                if (log != null) {
+                    log.warn(prefix() + "log quota exceeded (" + maxLogs + " messages); further script logs suppressed");
+                }
+            }
+            return false;
+        }
+    }
+
     public void log(String message) {
-        if (log != null) log.info(prefix() + (message == null ? "" : message));
+        if (log != null && consumeLogQuota()) log.info(prefix() + (message == null ? "" : message));
     }
 
     public void warn(String message) {
-        if (log != null) log.warn(prefix() + (message == null ? "" : message));
+        if (log != null && consumeLogQuota()) log.warn(prefix() + (message == null ? "" : message));
     }
 
     public void error(String message) {
-        if (log != null) log.error(prefix() + (message == null ? "" : message));
+        recordError(message);
+        if (log != null && consumeLogQuota()) log.error(prefix() + (message == null ? "" : message));
+    }
+
+    private synchronized void recordError(String message) {
+        errorCount++;
+        lastError = message == null ? "" : message;
+    }
+
+    public synchronized int listenerCount() { return listenerCount; }
+    public synchronized int scheduleCount() { return scheduleCount; }
+    public synchronized int logCount() { return logCount; }
+    public synchronized int errorCount() { return errorCount; }
+    public synchronized String lastError() { return lastError; }
+
+    private void reserveListener() {
+        synchronized (this) {
+            if (disposed) {
+                throw new IllegalStateException("script is disposed");
+            }
+            if (listenerCount >= maxListeners) {
+                throw new IllegalStateException("script listener quota exceeded (" + maxListeners + ")");
+            }
+            listenerCount++;
+        }
+    }
+
+    private void reserveSchedule() {
+        synchronized (this) {
+            if (disposed) {
+                throw new IllegalStateException("script is disposed");
+            }
+            if (scheduleCount >= maxSchedules) {
+                throw new IllegalStateException("script scheduled-task quota exceeded (" + maxSchedules + ")");
+            }
+            scheduleCount++;
+        }
+    }
+
+    private Subscription trackEventSubscription(final Subscription raw) {
+        final boolean[] closed = {false};
+        Subscription wrapped = new Subscription() {
+            @Override
+            public void close() {
+                synchronized (ScriptFacade.this) {
+                    if (!closed[0]) {
+                        closed[0] = true;
+                        listenerCount = Math.max(0, listenerCount - 1);
+                    }
+                }
+                try { raw.close(); } catch (Throwable ignored) {}
+            }
+        };
+        synchronized (closeables) {
+            if (disposed) {
+                wrapped.close();
+            } else {
+                closeables.add(wrapped);
+            }
+        }
+        return wrapped;
+    }
+
+    private Hooks.Subscription trackHookSubscription(final Hooks.Subscription raw) {
+        final boolean[] closed = {false};
+        Hooks.Subscription wrapped = new Hooks.Subscription() {
+            @Override
+            public void close() {
+                synchronized (ScriptFacade.this) {
+                    if (!closed[0]) {
+                        closed[0] = true;
+                        listenerCount = Math.max(0, listenerCount - 1);
+                    }
+                }
+                try { raw.close(); } catch (Throwable ignored) {}
+            }
+        };
+        synchronized (closeables) {
+            if (disposed) {
+                wrapped.close();
+            } else {
+                closeables.add(wrapped);
+            }
+        }
+        return wrapped;
     }
 
     private String prefix() {
@@ -135,83 +258,103 @@ public final class ScriptFacade {
             throw new IllegalArgumentException("event name and listener are required");
         }
         final Class<?> type = eventTypeFor(eventName);
-        final Subscription sub = SheepApi.events().on((Class) type, (Consumer) new Consumer<Object>() {
-            @Override
-            public void accept(Object event) {
-                try {
-                    listener.accept(event);
-                } catch (Throwable t) {
-                    ScriptFacade.this.error("event " + eventName + " listener failed: " + t, t);
+        reserveListener();
+        final Subscription raw;
+        try {
+            raw = SheepApi.events().on((Class) type, (Consumer) new Consumer<Object>() {
+                @Override
+                public void accept(Object event) {
+                    try {
+                        listener.accept(event);
+                    } catch (Throwable t) {
+                        ScriptFacade.this.error("event " + eventName + " listener failed: " + t, t);
+                    }
                 }
-            }
-        });
-        synchronized (closeables) {
-            if (!disposed) closeables.add(sub);
+            });
+        } catch (RuntimeException e) {
+            synchronized (this) { listenerCount = Math.max(0, listenerCount - 1); }
+            throw e;
         }
-        return sub;
+        return trackEventSubscription(raw);
     }
 
     public Hooks.Subscription onHook(String hook, final Consumer<Object[]> listener) {
         if (hook == null || listener == null) {
             throw new IllegalArgumentException("hook name and listener are required");
         }
-        final Hooks.Subscription sub = SheepApi.hooks().on(hook, new Hooks.HookListener() {
-            @Override
-            public void onHook(String h, Object[] args) {
-                try {
-                    listener.accept(args);
-                } catch (Throwable t) {
-                    ScriptFacade.this.error("hook " + hook + " listener failed: " + t, t);
+        reserveListener();
+        final Hooks.Subscription raw;
+        try {
+            raw = SheepApi.hooks().on(hook, new Hooks.HookListener() {
+                @Override
+                public void onHook(String h, Object[] args) {
+                    try {
+                        listener.accept(args);
+                    } catch (Throwable t) {
+                        ScriptFacade.this.error("hook " + hook + " listener failed: " + t, t);
+                    }
                 }
-            }
-        });
-        synchronized (closeables) {
-            if (!disposed) closeables.add(sub);
+            });
+        } catch (RuntimeException e) {
+            synchronized (this) { listenerCount = Math.max(0, listenerCount - 1); }
+            throw e;
         }
-        return sub;
+        return trackHookSubscription(raw);
     }
 
     public Hooks.Subscription onCancellableHook(String hook, final Predicate<Object[]> listener) {
         if (hook == null || listener == null) {
             throw new IllegalArgumentException("hook name and listener are required");
         }
-        final Hooks.Subscription sub = SheepApi.hooks().onCancellable(hook, new Hooks.CancellableHookListener() {
-            @Override
-            public boolean onHookCancellable(String h, Object[] args) {
-                try {
-                    return listener.test(args);
-                } catch (Throwable t) {
-                    ScriptFacade.this.error("cancellable hook " + hook + " listener failed: " + t, t);
-                    return false;
+        reserveListener();
+        final Hooks.Subscription raw;
+        try {
+            raw = SheepApi.hooks().onCancellable(hook, new Hooks.CancellableHookListener() {
+                @Override
+                public boolean onHookCancellable(String h, Object[] args) {
+                    try {
+                        return listener.test(args);
+                    } catch (Throwable t) {
+                        ScriptFacade.this.error("cancellable hook " + hook + " listener failed: " + t, t);
+                        return false;
+                    }
                 }
-            }
-        });
-        synchronized (closeables) {
-            if (!disposed) closeables.add(sub);
+            });
+        } catch (RuntimeException e) {
+            synchronized (this) { listenerCount = Math.max(0, listenerCount - 1); }
+            throw e;
         }
-        return sub;
+        return trackHookSubscription(raw);
     }
 
     public Scheduler.Cancellable scheduleFrames(int delayFrames, final Runnable task) {
-        Scheduler.Cancellable c = SheepApi.scheduler().runLater(delayFrames, wrap(task, "scheduleFrames"));
+        Runnable wrapped = wrap(task, "scheduleFrames");
+        reserveSchedule();
+        Scheduler.Cancellable c = SheepApi.scheduler().runLater(delayFrames, wrapped);
         track(c);
         return c;
     }
 
     public Scheduler.Cancellable scheduleSeconds(double delaySeconds, final Runnable task) {
-        Scheduler.Cancellable c = SheepApi.scheduler().runLaterSeconds(delaySeconds, wrap(task, "scheduleSeconds"));
+        Runnable wrapped = wrap(task, "scheduleSeconds");
+        reserveSchedule();
+        Scheduler.Cancellable c = SheepApi.scheduler().runLaterSeconds(delaySeconds, wrapped);
         track(c);
         return c;
     }
 
     public Scheduler.Cancellable repeatFrames(int initialDelayFrames, int intervalFrames, final Runnable task) {
-        Scheduler.Cancellable c = SheepApi.scheduler().repeat(initialDelayFrames, intervalFrames, wrap(task, "repeatFrames"));
+        Runnable wrapped = wrap(task, "repeatFrames");
+        reserveSchedule();
+        Scheduler.Cancellable c = SheepApi.scheduler().repeat(initialDelayFrames, intervalFrames, wrapped);
         track(c);
         return c;
     }
 
     public Scheduler.Cancellable repeatSeconds(double initialDelaySeconds, double intervalSeconds, final Runnable task) {
-        Scheduler.Cancellable c = SheepApi.scheduler().repeatSeconds(initialDelaySeconds, intervalSeconds, wrap(task, "repeatSeconds"));
+        Runnable wrapped = wrap(task, "repeatSeconds");
+        reserveSchedule();
+        Scheduler.Cancellable c = SheepApi.scheduler().repeatSeconds(initialDelaySeconds, intervalSeconds, wrapped);
         track(c);
         return c;
     }
@@ -239,7 +382,8 @@ public final class ScriptFacade {
     }
 
     private void error(String message, Throwable t) {
-        if (log != null) {
+        recordError(message);
+        if (log != null && consumeLogQuota()) {
             if (t == null) log.error(prefix() + message);
             else log.error(prefix() + message, t);
         }

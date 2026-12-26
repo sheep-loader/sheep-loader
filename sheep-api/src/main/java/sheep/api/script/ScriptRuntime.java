@@ -34,6 +34,8 @@ import java.util.zip.ZipFile;
 public final class ScriptRuntime {
     private static final List<String> LOADED = Collections.synchronizedList(new ArrayList<String>());
     private static final List<ScriptFacade> ACTIVE = new ArrayList<ScriptFacade>();
+    private static volatile int loadFailureCount;
+    private static volatile String lastLoadError = "";
 
     private ScriptRuntime() {
     }
@@ -42,6 +44,55 @@ public final class ScriptRuntime {
         synchronized (LOADED) {
             return Collections.unmodifiableList(new ArrayList<String>(LOADED));
         }
+    }
+
+    public static int loadFailureCount() {
+        return loadFailureCount;
+    }
+
+    public static String lastLoadError() {
+        return lastLoadError;
+    }
+
+    private static void recordLoadFailure(String id, String reason, Throwable t) {
+        loadFailureCount++;
+        String message = id + ": " + reason;
+        if (t != null && t.getMessage() != null && !t.getMessage().isEmpty()) {
+            message += " (" + t.getMessage() + ")";
+        }
+        lastLoadError = message;
+    }
+
+    /** Compact diagnostics for SelfTest / logs. */
+    public static String diagnosticsSummary() {
+        List<ScriptFacade> copy;
+        synchronized (ACTIVE) {
+            copy = new ArrayList<ScriptFacade>(ACTIVE);
+        }
+        int activeErrors = 0;
+        String activeLastError = "";
+        for (ScriptFacade f : copy) {
+            int n = f.errorCount();
+            if (n > 0) {
+                activeErrors += n;
+                String e = f.lastError();
+                if (e != null && !e.isEmpty()) {
+                    activeLastError = e;
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("loaded=").append(loadedScripts().size())
+                .append(", active=").append(copy.size())
+                .append(", loadFailures=").append(loadFailureCount)
+                .append(", runtimeErrors=").append(activeErrors);
+        if (!lastLoadError.isEmpty()) {
+            sb.append(", lastLoadError=").append(lastLoadError);
+        }
+        if (!activeLastError.isEmpty()) {
+            sb.append(", lastRuntimeError=").append(activeLastError);
+        }
+        return sb.toString();
     }
 
     public static void loadAll(LoaderContext context) {
@@ -71,6 +122,7 @@ public final class ScriptRuntime {
             boolean sandbox = Boolean.TRUE.equals(job[2]);
             loadScript(manager, context, mod, script, sandbox);
         }
+        log.info("Script runtime: " + diagnosticsSummary());
     }
 
     public static void reloadAll(LoaderContext context) {
@@ -81,6 +133,8 @@ public final class ScriptRuntime {
         List<ScriptFacade> copy = new ArrayList<ScriptFacade>(ACTIVE);
         ACTIVE.clear();
         LOADED.clear();
+        loadFailureCount = 0;
+        lastLoadError = "";
         for (ScriptFacade f : copy) {
             try { f.dispose(); } catch (Throwable ignored) {}
         }
@@ -172,16 +226,19 @@ public final class ScriptRuntime {
         try {
             source = readResourceText(mod, scriptPath);
         } catch (Throwable t) {
+            recordLoadFailure(id, "could not be read", t);
             log.error("Script " + id + " could not be read: " + t.getMessage());
             return;
         }
         if (source == null) {
+            recordLoadFailure(id, "not found in mod " + mod.id(), null);
             log.error("Script " + id + " not found in mod " + mod.id()
                     + " (paths are relative to the mod root, e.g. \"scripts\": [\"scripts/main.js\"])");
             return;
         }
         ScriptEngine engine = sandbox ? createSandboxEngine() : createEngine(manager);
         if (engine == null) {
+            recordLoadFailure(id, "no JavaScript engine", null);
             log.error("Script " + id + " skipped: unable to create " + (sandbox ? "sandboxed " : "")
                     + "JavaScript engine");
             return;
@@ -199,6 +256,7 @@ public final class ScriptRuntime {
             log.info("Loaded script mod script " + id + (sandbox ? " [sandbox]" : ""));
         } catch (Throwable t) {
             facade.dispose();
+            recordLoadFailure(id, "failed to load", t);
             log.error("Script " + id + " failed to load: " + t.getMessage(), t);
         }
     }

@@ -1,5 +1,7 @@
 # Sheep API 0.9.0
 
+> 平台能力矩阵（PC vs Android、脚本/Mixin/原生按钮/真机验收状态）见 [PLATFORMS.md](PLATFORMS.md)；函数表网页见 `site/sheep-api/index.html`。
+
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
 ```text

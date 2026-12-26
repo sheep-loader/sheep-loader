@@ -104,7 +104,7 @@ public final class SelfTest {
                     "civilizations=" + SheepApi.civilizations().size() + " provinces=" + SheepApi.provinces().size());
             check(checks, "calendar", SheepApi.calendar() != null, SheepApi.calendar().toString());
             check(checks, "ui", SheepApi.ui() != null, "UI available");
-            check(checks, "scripts", true, ScriptRuntime.loadedScripts().size() + " script(s) loaded");
+            check(checks, "scripts", true, ScriptRuntime.diagnosticsSummary());
         } catch (Throwable t) {
             check(checks, "runtime-checks", false, String.valueOf(t));
         }
