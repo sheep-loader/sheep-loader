@@ -88,6 +88,7 @@ public final class SheepCli {
             }
             ModManifest manifest;
             boolean archive;
+            String manifestText;
             if (Files.isDirectory(modPath)) {
                 archive = false;
                 Path mf = modPath.resolve("mod.json");
@@ -95,7 +96,8 @@ public final class SheepCli {
                     out.println("Directory mod has no mod.json: " + modPath);
                     return 1;
                 }
-                manifest = ModManifest.parse(modPath, false, new String(Files.readAllBytes(mf), StandardCharsets.UTF_8));
+                manifestText = new String(Files.readAllBytes(mf), StandardCharsets.UTF_8);
+                manifest = ModManifest.parse(modPath, false, manifestText);
             } else {
                 archive = true;
                 if (!ModResolver.isJarModFileName(modPath.getFileName().toString())) {
@@ -107,6 +109,7 @@ public final class SheepCli {
                     out.println("JAR has no mod.json at its root: " + modPath);
                     return 1;
                 }
+                manifestText = text;
                 manifest = ModManifest.parse(modPath, true, text);
             }
 
@@ -125,6 +128,7 @@ public final class SheepCli {
             if (staticError != null) {
                 problems.add(staticError);
             }
+            validateAuxiliaryFiles(manifestText, modPath, archive, problems);
 
             // If the game directory has a sheep-mod tree, validate in the real load order too.
             String contextResult = null;
@@ -187,6 +191,118 @@ public final class SheepCli {
         } catch (Exception e) {
             out.println("Mod check failed: " + e.getMessage());
             return 1;
+        }
+    }
+
+    private static void validateAuxiliaryFiles(String manifestText, Path modPath, boolean archive, List<String> problems) {
+        Map<String, Object> root;
+        try {
+            root = Json.parseObject(manifestText);
+        } catch (Exception e) {
+            return;
+        }
+        List<String> scripts = declaredPaths(root.get("scripts"));
+        if (scripts.isEmpty()) {
+            scripts = declaredPaths(root.get("script"));
+        }
+        for (String script : scripts) {
+            validateDeclaredFile("script", script, modPath, archive, problems, false);
+        }
+        List<String> rules = declaredPaths(root.get("rules"));
+        if (rules.isEmpty()) {
+            rules = declaredPaths(root.get("ruleFiles"));
+        }
+        for (String rule : rules) {
+            validateDeclaredFile("rule", rule, modPath, archive, problems, true);
+        }
+    }
+
+    private static List<String> declaredPaths(Object raw) {
+        List<String> out = new ArrayList<String>();
+        if (raw instanceof String) {
+            String s = ((String) raw).trim();
+            if (!s.isEmpty()) {
+                out.add(s);
+            }
+        } else if (raw instanceof List) {
+            for (Object item : (List<?>) raw) {
+                if (item instanceof String && !((String) item).trim().isEmpty()) {
+                    out.add(((String) item).trim());
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void validateDeclaredFile(String kind, String rawPath, Path modPath, boolean archive,
+                                             List<String> problems, boolean parseRules) {
+        String rel = normalizePackagePath(kind, rawPath, problems);
+        if (rel == null) {
+            return;
+        }
+        byte[] bytes = readPackageFile(modPath, archive, rel);
+        if (bytes == null) {
+            problems.add(kind + " file not found in mod: " + rawPath
+                    + " (paths are relative to mod root; for scripts use e.g. \"scripts\": [\"scripts/main.js\"])");
+            return;
+        }
+        if (parseRules) {
+            try {
+                Map<String, Object> ruleRoot = Json.parseObject(new String(bytes, StandardCharsets.UTF_8));
+                if (ruleRoot == null || Json.asArray(ruleRoot.get("rules")) == null) {
+                    problems.add("rule file " + rawPath + ": missing 'rules' array");
+                }
+            } catch (Exception e) {
+                problems.add("rule file " + rawPath + " is not valid JSON: " + e.getMessage());
+            }
+        }
+    }
+
+    private static String normalizePackagePath(String kind, String rawPath, List<String> problems) {
+        if (rawPath == null) {
+            return null;
+        }
+        String p = rawPath.trim().replace('\\', '/');
+        if (p.isEmpty() || p.startsWith("/")) {
+            problems.add("invalid " + kind + " path: " + rawPath);
+            return null;
+        }
+        for (String part : p.split("/")) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part)) {
+                problems.add("invalid " + kind + " path: " + rawPath);
+                return null;
+            }
+        }
+        return p;
+    }
+
+    private static byte[] readPackageFile(Path modPath, boolean archive, String rel) {
+        try {
+            if (!archive) {
+                Path root = modPath.toAbsolutePath().normalize();
+                Path target = root.resolve(rel).normalize();
+                if (!target.startsWith(root) || !Files.isRegularFile(target)) {
+                    return null;
+                }
+                return Files.readAllBytes(target);
+            }
+            try (ZipFile zip = new ZipFile(modPath.toFile())) {
+                ZipEntry entry = zip.getEntry(rel);
+                if (entry == null || entry.isDirectory()) {
+                    return null;
+                }
+                try (java.io.InputStream in = zip.getInputStream(entry)) {
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                    }
+                    return out.toByteArray();
+                }
+            }
+        } catch (Exception e) {
+            return null;
         }
     }
 

@@ -92,7 +92,7 @@ final class ModTools {
         String javaPackage = "sheepmod." + id.replace('.', '_').replace('-', '_');
         String simple = "Main" + type.substring(0, 1).toUpperCase(Locale.ROOT) + type.substring(1);
         if ("script".equals(type)) {
-            manifest.put("scripts", Arrays.asList("main.js"));
+            manifest.put("scripts", Arrays.asList("scripts/main.js"));
             Files.write(target.resolve("mod.json"), Json.stringify(manifest, true).getBytes(StandardCharsets.UTF_8));
             Files.createDirectories(target.resolve("scripts"));
             Files.write(target.resolve("scripts").resolve("main.js"),

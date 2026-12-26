@@ -25,7 +25,7 @@ my-script-mod/
   "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
   "dependencies": { "sheep.api": "^0.9.0" },
-  "scripts": ["main.js"]
+  "scripts": ["scripts/main.js"]
 }
 ```
 
@@ -34,7 +34,13 @@ my-script-mod/
 - 脚本按 mod 加载顺序依次执行，每个脚本使用独立 `ScriptEngine` 与独立 `Sheep` 门面。
 - 脚本在 `sheep.api` 初始化时加载（**早于** `LoaderReadyEvent`），可监听 `loaderReady` / `gameReady` / 所有类型化事件。
 - 某个脚本加载或监听器抛异常时，错误会写入加载器日志（前缀 `[script:<modId>:<file>]`），该脚本被禁用，不会导致游戏崩溃。
-- 如果运行环境没有 JavaScript 引擎（非 JRE 8 且无 Nashorn），脚本 mod 会被跳过并在日志中给出警告，普通 mod 不受影响。
+- 如果运行环境没有 JavaScript 引擎（非 JRE 8 且无 Nashorn），脚本 mod 会被跳过并在日志中给出警告，普通 mod 不受影响；手机端不支持 `scripts` / `scriptSandbox`（会记录错误并跳过脚本，规则/数据/DEX mod 仍可用）。
+
+### Nashorn / JRE 8 写法注意
+
+- 游戏自带 JRE 8 使用 Nashorn，**建议按 ES5 风格书写**（`var`、`function`，避免依赖 Node/新版 V8 的语法或 API）；用 Node 做的 mock 测试不能替代 Nashorn 实测。
+- Nashorn 中 JS 内置全局对象（如 `Boolean`、`String`、`Object`、`Number`）会遮蔽同名 Java 类；需要 Java 静态字段/方法时请显式写 `Java.type('java.lang.Boolean').TRUE`、`java.lang.Boolean.TRUE` 之类，或直接用 JS 的 `true` / `false`。
+- 默认脚本可完全访问 Java 类；对不可信脚本请设置 `"scriptSandbox": true`（使用 Nashorn ClassFilter 白名单），但它不是强安全边界。
 
 ## 2. 内置 `Sheep` 门面
 

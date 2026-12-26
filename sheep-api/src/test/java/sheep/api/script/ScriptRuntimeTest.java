@@ -72,6 +72,16 @@ class ScriptRuntimeTest {
         assertEquals("Sheep.log('hi');", ScriptRuntime.readResourceText(dirInfo, "main.js"));
         assertThrows(java.io.IOException.class, () -> ScriptRuntime.readResourceBytes(dirInfo, "../escape.js"));
 
+        Path nested = tmp.resolve("nested-script-mod");
+        Files.createDirectories(nested.resolve("scripts"));
+        Files.write(nested.resolve("mod.json"),
+                "{\"schema\":2,\"id\":\"test.nested\",\"scripts\":[\"scripts/main.js\"]}"
+                        .getBytes(StandardCharsets.UTF_8));
+        Files.write(nested.resolve("scripts/main.js"), "Sheep.log('nested');".getBytes(StandardCharsets.UTF_8));
+        ModInfo nestedInfo = new ModInfo("test.nested", "Nested Script Mod", "1.0.0", nested, false);
+        assertEquals(Arrays.asList("scripts/main.js"), ScriptRuntime.manifestScripts(nestedInfo));
+        assertEquals("Sheep.log('nested');", ScriptRuntime.readResourceText(nestedInfo, "scripts/main.js"));
+
         Path jar = tmp.resolve("script-mod.jar");
         try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) {
             z.putNextEntry(new java.util.zip.ZipEntry("mod.json"));

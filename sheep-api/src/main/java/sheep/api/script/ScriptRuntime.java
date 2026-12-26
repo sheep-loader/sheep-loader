@@ -27,8 +27,9 @@ import java.util.zip.ZipFile;
 /**
  * Loads JavaScript script mods through the JSR-223 engine bundled with the
  * game's Java 8 runtime (Nashorn). Script mods are regular data mods whose
- * mod.json declares e.g. {@code "scripts": ["main.js"]}; script files live
- * under the mod's {@code scripts/} directory (excluded from overlay files).
+ * mod.json declares e.g. {@code "scripts": ["scripts/main.js"]}; paths are
+ * relative to the mod root and script files usually live under the mod's
+ * {@code scripts/} directory (excluded from overlay files).
  */
 public final class ScriptRuntime {
     private static final List<String> LOADED = Collections.synchronizedList(new ArrayList<String>());
@@ -175,7 +176,8 @@ public final class ScriptRuntime {
             return;
         }
         if (source == null) {
-            log.error("Script " + id + " not found in mod " + mod.id());
+            log.error("Script " + id + " not found in mod " + mod.id()
+                    + " (paths are relative to the mod root, e.g. \"scripts\": [\"scripts/main.js\"])");
             return;
         }
         ScriptEngine engine = sandbox ? createSandboxEngine() : createEngine(manager);

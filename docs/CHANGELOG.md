@@ -10,6 +10,12 @@
 - Samples remain source-repository-only (`examples/`); release package still ships no example/test mods.
 - Real-game/on-device validation for new UI/script/mobile features still required (see `docs/TESTING.md`).
 
+### 0.9.0 修订（2026-12-26）
+- **Script path consistency**: `examples/example-script-mod`, `new-mod --type script`, and docs now declare `"scripts": ["scripts/main.js"]` (paths are relative to the mod root); `ScriptRuntime` logs a concrete path hint when a script is missing; `docs/SCRIPTING.md` documents Nashorn/JRE 8 ES5 and Java-name shadowing caveats (`Boolean.TRUE` etc.).
+- **`check-mod` file validation**: validates that declared `scripts` / `rules` files exist inside directory or jar mods, rejects absolute/`..` paths, and checks rule files are valid JSON with a `rules` array.
+- **Linux GUI blank-window workaround**: `InstallerMain` re-executes GUI launches with `_JAVA_AWT_WM_NONREPARENTING=1` when missing on Linux; `sheep-manager.sh` template exports it; fixes blank Swing windows on Niri/XWayland and other reparenting/tiling compositors.
+- **API function table**: added standalone HTML/JSON generator (`scripts/generate-api-html.py`) and generated `site/sheep-api/` reference (API/functions/events/rules/Hook tables, search & platform filters).
+
 ## 0.8.5 — data/script tooling & large-gameplay API completion
 - **Script mod runtime (JavaScript / Nashorn)**: mods can declare `scripts` in `mod.json`; `sheep-api` loads scripts before `LoaderReadyEvent`, binds a `Sheep` facade (events incl. cancellable before-events, hooks, scheduling, per-mod config, actions, content, UI, world access), isolates errors per script, and excludes `scripts/` from overlay candidates. New `docs/SCRIPTING.md` + source-only `examples/example-script-mod/`.
 - **Overlay/JSON-patch preflight hardening**: `OverlayEngine` now records diagnostics for invalid patches, missing bases and failed patch applications; `preflight` reports them and load-order conflicts; `doctor` already surfaces conflict counts; `scripts/` excluded from directory/archive overlay scans.

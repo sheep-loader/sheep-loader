@@ -8,6 +8,8 @@ SHEEP="$GAME/sheep-mod"
 WINE_BIN="${SHEEP_WINE:-wine}"
 MODE="${SHEEP_INSTALLER_VIA:-auto}"
 export WINEDEBUG="${WINEDEBUG:--all}"
+# Avoid blank Swing windows on reparenting / tiling X11/XWayland compositors.
+export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 
 fail() {
   printf '[sheep] %s\n' "$1" >&2

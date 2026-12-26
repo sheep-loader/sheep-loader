@@ -64,6 +64,39 @@ class SheepCliTest {
     }
 
     @Test
+    void checkModValidatesDeclaredScriptAndRuleFiles() throws IOException {
+        Path scriptOk = tmp.resolve("mods/script-ok");
+        Files.createDirectories(scriptOk.resolve("scripts"));
+        Files.write(scriptOk.resolve("mod.json"),
+                "{id:'script.ok', version:'1.0.0', scripts:['scripts/main.js']}".getBytes(StandardCharsets.UTF_8));
+        Files.write(scriptOk.resolve("scripts/main.js"), "Sheep.log('ok');".getBytes(StandardCharsets.UTF_8));
+        String okOut = runCheck(scriptOk, null);
+        assertTrue(okOut.startsWith("0\n"), okOut);
+        assertTrue(okOut.contains("Result: OK"), okOut);
+
+        // Script paths are relative to the mod root; the old docs example ("main.js")
+        // while placing the file under scripts/ must be reported instead of silently skipped.
+        Path scriptBad = tmp.resolve("mods/script-bad");
+        Files.createDirectories(scriptBad.resolve("scripts"));
+        Files.write(scriptBad.resolve("mod.json"),
+                "{id:'script.bad', version:'1.0.0', scripts:['main.js']}".getBytes(StandardCharsets.UTF_8));
+        Files.write(scriptBad.resolve("scripts/main.js"), "Sheep.log('bad');".getBytes(StandardCharsets.UTF_8));
+        String badOut = runCheck(scriptBad, null);
+        assertTrue(badOut.startsWith("1\n"), badOut);
+        assertTrue(badOut.contains("script file not found in mod: main.js"), badOut);
+        assertTrue(badOut.contains("scripts/main.js"), badOut);
+
+        Path rulesBad = tmp.resolve("mods/rules-bad");
+        Files.createDirectories(rulesBad.resolve("rules"));
+        Files.write(rulesBad.resolve("mod.json"),
+                "{id:'rules.bad', version:'1.0.0', rules:['rules/main.json']}".getBytes(StandardCharsets.UTF_8));
+        Files.write(rulesBad.resolve("rules/main.json"), "{not json".getBytes(StandardCharsets.UTF_8));
+        String rulesOut = runCheck(rulesBad, null);
+        assertTrue(rulesOut.startsWith("1\n"), rulesOut);
+        assertTrue(rulesOut.contains("rule file rules/main.json is not valid JSON"), rulesOut);
+    }
+
+    @Test
     void checkModMissingPathReturnsProblem() {
         String out = runCheck(tmp.resolve("does-not-exist"), null);
         assertTrue(out.startsWith("1\n"), out);

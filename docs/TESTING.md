@@ -40,7 +40,7 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 
 - [ ] 三个构建的 `HookTransformerTest` / `AdapterGeneratorTest` 通过：22 个目标类 / 67 条 Hook。
 - [ ] `preflight` 对无效 JSON 补丁输出 `[problem] invalid patch ...`；构造两个 mod 覆盖同一目标输出 `[conflict]`；`scripts/` 目录不出现在 overlay targets。
-- [ ] 从源码 `examples/example-script-mod/` 复制脚本 mod 到 `sheep-mod/`（或自写），用 `check-mod` 通过；启动日志出现 `Loaded script mod script <mod>:main.js`；原生按钮/脚本事件在实机按 3.2 项验证。
+- [ ] 从源码 `examples/example-script-mod/` 复制脚本 mod 到 `sheep-mod/`（或自写），用 `check-mod` 通过；启动日志出现 `Loaded script mod script <mod>:scripts/main.js`；原生按钮/脚本事件在实机按 3.2 项验证。
 - [ ] 原生按钮注入：使用测试 mod 在 `MAIN_MENU` 注册 `NativeUi.addButton`，实机确认按钮出现并可点击；关闭后按钮从当前菜单移除。
 
 ## 2.6 0.9.0 新增能力预检

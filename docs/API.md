@@ -325,7 +325,7 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 
 ### 3.6 脚本 Mod（JavaScript，0.9.0）
 
-- 在 `mod.json` 中声明 `"scripts": ["main.js"]`，脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们。
+- 在 `mod.json` 中声明 `"scripts": ["scripts/main.js"]`（路径相对 mod 根目录），脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们。
 - 脚本内绑定 `Sheep` 门面：`Sheep.on(eventName, fn)`、`onHook`、`onCancellableHook`、`scheduleFrames/Seconds`、`repeatFrames/Seconds`、`config`、`actions()`、`content()`、`ui()`、`playerCivilization()` 等；支持全部类型化事件名与取消 `e.cancel()`。
 - 脚本 `scripts/` 不计入 overlay 目标；脚本加载/监听器异常写入 `[script:<modId>:<file>]` 日志并禁用该脚本，不影响普通 mod。
 - 完整说明、事件名列表与示例见 [SCRIPTING.md](SCRIPTING.md)，源码示例位于仓库 `examples/example-script-mod/`（发布包不包含）。

@@ -8,5 +8,5 @@
   "dependencies": {
     "sheep.api": "^0.9.0"
   },
-  "scripts": ["main.js"]
+  "scripts": ["scripts/main.js"]
 }

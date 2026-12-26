@@ -178,7 +178,7 @@ FrameEvent: frames=1
   - **性能与预检**：`EventBusImpl.hasListeners` 让无监听器时不再每帧分配 `FrameEvent`；`preflight` 校验解析后的 `.json` overlay 结果；`report` 新增 `workshop.txt`、恢复/备份/自测文件。
   - 发布包仍不包含、不安装任何示例/测试 mod；版本号 **0.9.0**。
 - **0.8.5（数据/脚本工具链与大型玩法 API 补齐）**：
-  - **脚本 mod（JavaScript / Nashorn）**：`mod.json` 可声明 `"scripts": ["main.js"]`，`sheep-api` 在 `LoaderReadyEvent` 前加载；提供 `Sheep` 门面（全部类型化事件/可取消事件、Hook、调度、独立配置、Actions、ContentLookup、UI、世界访问）；脚本错误隔离并写入 `[script:mod:file]` 日志；`scripts/` 不计入 overlay；新增 `docs/SCRIPTING.md` 与源码示例 `examples/example-script-mod/`（发布包不包含示例）。
+  - **脚本 mod（JavaScript / Nashorn）**：`mod.json` 可声明 `"scripts": ["scripts/main.js"]`（路径相对 mod 根目录），`sheep-api` 在 `LoaderReadyEvent` 前加载；提供 `Sheep` 门面（全部类型化事件/可取消事件、Hook、调度、独立配置、Actions、ContentLookup、UI、世界访问）；脚本错误隔离并写入 `[script:mod:file]` 日志；`scripts/` 不计入 overlay；新增 `docs/SCRIPTING.md` 与源码示例 `examples/example-script-mod/`（发布包不包含示例）。
   - **Overlay/补丁预检增强**：`OverlayEngine` 记录无效补丁/缺失基础文件/补丁应用失败诊断；`preflight` 输出诊断与多 mod 覆盖冲突；`doctor` 提示冲突数。
   - **大型玩法 Hook（67 条 / 22 个目标类）**：
     - AI：`AiUpdateEvent`（`AI_Manager.updateAll`）与 6 类可取消 `AiDecisionEvent`（建造/招兵/将领/核心宗教/移动/和平整编）；

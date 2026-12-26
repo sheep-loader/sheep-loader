@@ -272,7 +272,7 @@ NativeUi.enqueue(() -> {
   "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
   "dependencies": { "sheep.api": "^0.9.0" },
-  "scripts": ["main.js"]
+  "scripts": ["scripts/main.js"]
 }
 ```
 

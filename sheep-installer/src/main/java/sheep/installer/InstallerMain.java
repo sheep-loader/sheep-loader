@@ -46,6 +46,10 @@ public final class InstallerMain {
     }
 
     public static void main(String[] args) {
+        Integer relaunched = maybeRelaunchGuiForX11Workaround(args);
+        if (relaunched != null) {
+            System.exit(relaunched.intValue());
+        }
         int code;
         try {
             code = run(args);
@@ -62,6 +66,61 @@ public final class InstallerMain {
             code = 1;
         }
         System.exit(code);
+    }
+
+    /**
+     * Linux tiling/compositing WMs (e.g. Niri/XWayland) can show blank Java
+     * Swing windows when AWT reparents them. Re-exec once with the standard
+     * _JAVA_AWT_WM_NONREPARENTING=1 workaround for GUI launches.
+     */
+    private static Integer maybeRelaunchGuiForX11Workaround(String[] args) {
+        boolean linux = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("linux");
+        if (!linux) {
+            return null;
+        }
+        boolean gui = args == null || args.length == 0 || "gui".equals(args[0]);
+        if (!gui) {
+            return null;
+        }
+        String existing = System.getenv("_JAVA_AWT_WM_NONREPARENTING");
+        if (existing != null && !existing.trim().isEmpty()) {
+            return null;
+        }
+        if ("1".equals(System.getenv("SHEEP_AWT_REEXEC"))) {
+            return null;
+        }
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            return null;
+        }
+        try {
+            Path javaBin = Paths.get(System.getProperty("java.home", "."), "bin", "java");
+            if (!Files.isRegularFile(javaBin)) {
+                return null;
+            }
+            List<String> cmd = new ArrayList<String>();
+            cmd.add(javaBin.toString());
+            Path jar = selfJar();
+            if (jar != null) {
+                cmd.add("-jar");
+                cmd.add(jar.toString());
+            } else {
+                cmd.add("-cp");
+                cmd.add(System.getProperty("java.class.path", "."));
+                cmd.add(InstallerMain.class.getName());
+            }
+            if (args != null) {
+                for (String arg : args) {
+                    cmd.add(arg);
+                }
+            }
+            ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
+            pb.environment().put("_JAVA_AWT_WM_NONREPARENTING", "1");
+            pb.environment().put("SHEEP_AWT_REEXEC", "1");
+            Process child = pb.start();
+            return Integer.valueOf(child.waitFor());
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static int run(String[] args) throws Exception {
