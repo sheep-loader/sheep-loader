@@ -1,7 +1,7 @@
-# Mod 格式（0.8.5）
+# Mod 格式（0.9.0）
 
 
-> `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），与 `lib/`、`patches/`、`lang/` 一样不参与 overlay 覆盖。
+> `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），`rules/` 可用于声明式 JSON 规则（见 [RULES.md](RULES.md)）；它们与 `lib/`、`patches/`、`lang/` 一样不参与 overlay 覆盖。
 ## 1. 包形式
 
 `sheep-mod/` 的直接子项中，以下两种会被识别为 mod：
@@ -10,7 +10,7 @@
 2. **JAR mod**：`sheep-mod/<name>.jar`，根部包含 `mod.json`；资源按游戏根目录结构放在 jar 根部条目；`patches/`、`lang/`、代码类和 Mixin 配置也位于 jar 根部。`META-INF/`、`lib/`、`*.class` 不会作为覆盖内容。
 3. 仅识别 **文件夹**（含 `mod.json`）和文件名以 `.jar` 结尾的 **JAR 包**；`xxx.jar.xxx`、`xxx.jar.bak`、`xxx.jar.disabled`、`xxx.jar.old` 等带额外后缀的文件不会被识别为 mod（即使内部含有 `mod.json`）。以 `.` 开头的目录/文件（包括 `.sheep/`）会被忽略；`config.json` 不是 mod。
 4. 没有 `mod.json` 的普通目录被忽略；没有 `mod.json` 的 `.jar` 记录 warning 并忽略。
-5. `.zip` 资源包不在 0.8.5 支持范围内。
+5. `.zip` 资源包不在 0.9.0 支持范围内。
 6. 安装器会自动放入 `sheep-mod/sheep-api.jar`（id `sheep.api`）；它本身是普通 mod，可被禁用或替换。
 
 ## 2. `mod.json`
@@ -21,10 +21,10 @@
   "id": "example.my_mod",
   "name": "My Mod",
   "version": "1.0.0",
-  "loaderApi": "^0.8.5",
+  "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
   "dependencies": {
-    "sheep.api": "^0.8.5"
+    "sheep.api": "^0.9.0"
   },
   "loadAfter": ["other.mod"],
   "priority": 0,
@@ -41,13 +41,16 @@
 | `id` | 是 | `[a-z0-9][a-z0-9_.-]{1,63}`，不能包含 `..`，全局唯一 |
 | `name` | 否 | 显示名，默认等于 id |
 | `version` | 是 | 语义化版本，例如 `1.2.3`、`1.0.0-beta` |
-| `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前为 `0.8.5` |
+| `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前为 `0.9.0` |
 | `game` | 否 | 默认 `["*"]`；可写适配器 ID（`aoh3-win32-20241025`）、前缀通配符（`aoh3-win32-*`）或 `*` |
-| `dependencies` | 否 | 必需依赖：`{ "mod.id": ">=1.0.0" }`；使用 sheep-api 的 mod 必须写 `"sheep.api": "^0.8.5"` |
+| `dependencies` | 否 | 必需依赖：`{ "mod.id": ">=1.0.0" }`；使用 sheep-api 的 mod 必须写 `"sheep.api": "^0.9.0"` |
 | `loadAfter` | 否 | 仅影响顺序；目标不存在时忽略 |
 | `priority` | 否 | 整数，默认 0；越小越早加载；Kahn 排序平局决胜项 |
 | `entrypoints.main` | 否 | 加载器入口类，必须实现 `sheep.loader.api.ModInitializer`，public 无参构造（构造器可访问即可） |
 | `mixins` | 否 | Mixin 配置文件名（字符串或字符串数组），必须位于代码 jar 根部，如 `modid.mixins.json` |
+| `scripts` | 否 | JavaScript 脚本路径（字符串或数组），相对 mod 根目录，默认放在 `scripts/` 下；由 `sheep-api` 的 Nashorn 运行时加载 |
+| `scriptSandbox` | 否 | `true` 时给脚本启用 ClassFilter 白名单沙箱（`Java.type` 仅允许白名单类） |
+| `rules` | 否 | 声明式 JSON 规则文件（字符串或数组），相对 mod 根目录；格式见 [RULES.md](RULES.md) |
 
 - 有 `entrypoints`、`mixins` 或目录 mod 的 `lib/*.jar` 时视为“代码 mod”并参与校验；纯数据 jar/目录不进入系统类加载器。
 - 只写 Mixin、不写入口类的 jar 也是合法 mod（纯 Mixin mod）。
@@ -57,7 +60,7 @@
 
 - `*`：任意版本；`1.2.3`/`=1.2.3`：精确版本。
 - `>=1.0.0`、`>1.0`、`<=2.0.0`、`<2.0.0`；逗号表示 AND。
-- `^0.8.5`：`>=0.8.5` 且 `<0.9.0`；`^1.2.3`：`>=1.2.3` 且 `<2.0.0`。
+- `^0.9.0`：`>=0.9.0` 且 `<0.10.0`；`^1.2.3`：`>=1.2.3` 且 `<2.0.0`。
 - `~1.2.3`：`>=1.2.3` 且 `<1.3.0`。
 - 预发布后缀按字典序处理，`1.0.0-beta < 1.0.0`。
 
@@ -123,7 +126,7 @@
 | `Mixin transformation failed for ...` | Mixin 变换异常（会导致启动中止） |
 | `Mod initializer finished: ...` | 入口初始化完成 |
 | `Mod initializer failed: ...` | 入口初始化失败（中止启动） |
-| `requires loader API ...` | `loaderApi` 不满足当前 `0.8.5` |
+| `requires loader API ...` | `loaderApi` 不满足当前 `0.9.0` |
 | `not compatible with game adapter` | `game` 不匹配当前适配器 |
 | `mixin config '...' was not found` | 声明的 Mixin 配置不在代码 jar 根部 |
 | `must not bundle sheep-api classes` | 非 `sheep.api` 的 mod 打包了 `sheep/api/**` |

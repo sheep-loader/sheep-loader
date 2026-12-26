@@ -5,6 +5,10 @@ set -euo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 GAME="$(cd -- "$HERE/../../.." && pwd)"
 SHEEP="$GAME/sheep-mod"
+if [[ -f "$SHEEP/.sheep/recovery-needed" && -z "${SHEEP_SAFE_MODE:-}" ]]; then
+  printf '[sheep] Recovery marker found: enabling safe mode for this launch\n' >&2
+  SHEEP_SAFE_MODE=1
+fi
 WINE_BIN="${SHEEP_WINE:-wine}"
 export WINEDEBUG="${WINEDEBUG:--all}"
 

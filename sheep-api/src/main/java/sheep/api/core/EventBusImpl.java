@@ -75,6 +75,15 @@ public final class EventBusImpl implements EventBus {
         fire(event);
     }
 
+    /** True when at least one active listener is registered for the exact event class. */
+    public boolean hasListeners(Class<?> eventType) {
+        if (eventType == null) return false;
+        CopyOnWriteArrayList<Listener> list = listeners.get(eventType);
+        if (list == null || list.isEmpty()) return false;
+        for (Listener l : list) if (l.active) return true;
+        return false;
+    }
+
     void fire(final Object event) {
         if (event == null) {
             return;

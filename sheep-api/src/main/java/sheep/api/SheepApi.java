@@ -29,7 +29,7 @@ import java.util.List;
  * mod initializer has run (before the game window starts).
  */
 public final class SheepApi {
-    public static final String API_VERSION = "0.8.5";
+    public static final String API_VERSION = "0.9.0";
     private static volatile SheepApiRuntime runtime;
 
     private SheepApi() {
@@ -101,6 +101,34 @@ public final class SheepApi {
     /** True when the current thread is the game main/render thread. */
     public static boolean isMainThread() {
         return require().context().isMainThread();
+    }
+
+    /** True when dev mode is enabled (-Dsheep.dev=true / SHEEP_DEV=1). */
+    public static boolean isDevMode() {
+        return require().context().isDevMode();
+    }
+
+    /** Rebuilds the data/JSON/language overlay from disk (dev hot reload). */
+    public static boolean reloadData() {
+        return require().context().reloadData();
+    }
+
+    /** Disposes and reloads all JavaScript script mods and declarative rules from disk (dev hot reload). */
+    public static boolean reloadScripts() {
+        sheep.api.rules.RuleEngine.reloadAll(require().context());
+        sheep.api.script.ScriptRuntime.reloadAll(require().context());
+        return true;
+    }
+
+    /** Disposes and reloads only declarative JSON rules from disk. */
+    public static boolean reloadRules() {
+        sheep.api.rules.RuleEngine.reloadAll(require().context());
+        return true;
+    }
+
+    /** Runs the built-in API self test and writes .sheep/reports/selftest-report.json. */
+    public static sheep.api.core.SelfTest.Result runSelfTest() {
+        return sheep.api.core.SelfTest.run();
     }
 
     public static String modId() {

@@ -48,6 +48,11 @@ public final class SheepApiRuntime {
             context.logger().error("Native menu injector failed to initialize", t);
         }
         try {
+            sheep.api.rules.RuleEngine.loadAll(context);
+        } catch (Throwable t) {
+            context.logger().error("Rule engine failed to initialize", t);
+        }
+        try {
             sheep.api.script.ScriptRuntime.loadAll(context);
         } catch (Throwable t) {
             context.logger().error("Script runtime failed to initialize", t);
@@ -568,7 +573,9 @@ public final class SheepApiRuntime {
         } catch (Throwable t) {
             rt.context.logger().error("UI frame failed", t);
         }
-        rt.events.fire(new FrameEvent(rt.frames));
+        if (rt.events.hasListeners(FrameEvent.class)) {
+            rt.events.fire(new FrameEvent(rt.frames));
+        }
     }
 
     /** Injected at AA_Game.dispose() HEAD. */

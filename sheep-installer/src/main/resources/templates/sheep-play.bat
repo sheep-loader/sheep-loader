@@ -2,6 +2,8 @@
 setlocal
 for %%I in ("%~dp0..\..\..") do set "GAME=%%~fI"
 set "SHEEP=%GAME%\sheep-mod"
+if exist "%SHEEP%\.sheep\recovery-needed" if not defined SHEEP_SAFE_MODE echo [sheep] Recovery marker found: starting in safe mode for this launch...
+if exist "%SHEEP%\.sheep\recovery-needed" if not defined SHEEP_SAFE_MODE set "SHEEP_SAFE_MODE=1"
 set "SHEEP_TARGET="
 if exist "%GAME%\game.jar" set "SHEEP_TARGET=%GAME%\game.jar"
 if not defined SHEEP_TARGET if exist "%GAME%\aoh3.exe" set "SHEEP_TARGET=%GAME%\aoh3.exe"

@@ -22,7 +22,7 @@ import java.util.Map;
  *
  * <p>Source priority: {@code -Dsheep.updateUrl=...}, env {@code SHEEP_UPDATE_URL},
  * or {@code sheep-mod/.sheep/update-source.txt}. The source may answer with
- * JSON {@code {"version":"0.8.5","url":"...","notes":"..."}} (also accepts
+ * JSON {@code {"version":"0.9.0","url":"...","notes":"..."}} (also accepts
  * {@code latestVersion}/{@code downloadUrl}).</p>
  */
 final class UpdateChecker {

@@ -48,7 +48,7 @@ public final class OverlayEngine {
 
     /** Directory-mod metadata directories; they are consumed by the loader instead of being overlaid. */
     private static final Set<String> MOD_METADATA_DIRS = Collections.unmodifiableSet(
-            new LinkedHashSet<String>(Arrays.asList("lib", "patches", "lang", "scripts")));
+            new LinkedHashSet<String>(Arrays.asList("lib", "patches", "lang", "scripts", "rules")));
 
     private final SheepLog log;
     private final BaseFileSource baseFiles;
@@ -353,7 +353,7 @@ public final class OverlayEngine {
                     }
                     continue;
                 }
-                if (rel.startsWith("scripts/")) {
+                if (rel.startsWith("scripts/") || rel.startsWith("rules/")) {
                     continue;
                 }
                 if (rel.startsWith("lang/")) {

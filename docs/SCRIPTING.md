@@ -1,8 +1,9 @@
-# Sheep 脚本 Mod（JavaScript，0.8.5）
+# Sheep 脚本 Mod（JavaScript，0.9.0）
 
 不想写 Java 也可以做代码 mod：脚本 mod 是普通的数据 mod（文件夹或 `.jar`），在 `mod.json` 中用 `scripts` 声明一个或多个 JS 文件，通过游戏自带 JRE 8 中的 Nashorn 引擎运行，无需编译。
 
-> 安全模型：脚本与 Java mod 一样是受信任代码（Nashorn 可完全访问 Java 类）。请只安装可信来源的脚本 mod。
+> 安全模型：默认脚本与 Java mod 一样是受信任代码（Nashorn 可完全访问 Java 类）。请只安装可信来源的脚本 mod。
+> 对公共/不可信脚本可在 `mod.json` 中设置 `"scriptSandbox": true`：加载器会启用 Nashorn ClassFilter，只允许 `java.lang.String/StringBuilder/Math/Integer/Long/Double/Float/Boolean` 与 `java.util` 基础集合类型通过 `Java.type` 访问，`Sheep` 门面绑定仍可用。沙箱不是强安全边界，仅用于降低误用风险。
 
 ## 1. 目录与 mod.json
 
@@ -21,9 +22,9 @@ my-script-mod/
   "id": "example.my_script",
   "name": "My Script Mod",
   "version": "1.0.0",
-  "loaderApi": "^0.8.5",
+  "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.8.5" },
+  "dependencies": { "sheep.api": "^0.9.0" },
   "scripts": ["main.js"]
 }
 ```

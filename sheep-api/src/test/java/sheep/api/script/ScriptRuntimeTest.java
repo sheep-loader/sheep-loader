@@ -107,4 +107,21 @@ class ScriptRuntimeTest {
         assertFalse(GameHooks.fireCancellable(GameHooks.WAR_DECLARE_BEFORE, 7, 8));
         assertTrue(logger.errors.isEmpty(), logger.errors.toString());
     }
+
+    @Test
+    void sandboxEngineBlocksDangerousJavaTypes() throws Exception {
+        CaptureLogger logger = new CaptureLogger();
+        ensureRuntime(tmp, logger);
+        ScriptEngine engine = ScriptRuntime.createSandboxEngine();
+        assertNotNull(engine, "sandboxed Nashorn engine should be available in tests");
+        ScriptFacade facade = new ScriptFacade("test.sandbox", "sandbox.js", logger);
+        engine.put("Sheep", facade);
+        engine.eval("var ok = Java.type('java.lang.Math').max(2, 5);\n"
+                + "Sheep.log('math:' + ok);\n"
+                + "try { Java.type('java.io.File'); Sheep.log('BYPASS'); } catch (e) { Sheep.log('blocked'); }\n");
+        assertTrue(logger.lines.stream().anyMatch(s -> s.contains("math:5")), logger.lines.toString());
+        assertTrue(logger.lines.stream().anyMatch(s -> s.contains("blocked")), logger.lines.toString());
+        assertFalse(logger.lines.stream().anyMatch(s -> s.contains("BYPASS")), logger.lines.toString());
+        facade.dispose();
+    }
 }

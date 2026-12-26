@@ -26,6 +26,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.ui.Window;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import sheep.api.SheepApi;
+import sheep.api.core.SelfTest;
 import sheep.api.core.Scheduler;
 import sheep.api.core.SheepApiRuntime;
 import sheep.api.ui.FontManager;
@@ -157,6 +158,8 @@ public final class UiRuntime {
         final java.util.concurrent.atomic.AtomicInteger bindingSeq = new java.util.concurrent.atomic.AtomicInteger();
         Actor toolbarActor;
         boolean toolbarRebuilding;
+        String modManagerLogFilter = "";
+        String modManagerSelfTest = "";
 
         // ------------------------------------------------------------------
         // Key bindings / main-menu toolbar / mod settings (0.8.5)
@@ -505,7 +508,9 @@ public final class UiRuntime {
             java.util.List<ModInfo> loadedMods = SheepApi.mods();
             Set<String> loadedIds = new LinkedHashSet<String>();
             for (ModInfo info : loadedMods) loadedIds.add(info.id());
-            java.util.List<ModManagerData.InstalledMod> installed = ModManagerData.scan(sheepHome, loadedIds);
+            final java.util.List<ModManagerData.InstalledMod> installed = ModManagerData.scan(sheepHome, loadedIds);
+            final java.util.List<String> currentOrder = new java.util.ArrayList<String>();
+            for (ModManagerData.InstalledMod m : installed) currentOrder.add(m.id);
 
             Table root = new Table(ctx.kit().skin());
             root.setFillParent(true);
@@ -518,7 +523,7 @@ public final class UiRuntime {
             panel.add(ctx.kit().mutedLabel("Loader " + SheepApi.loaderVersion() + "  |  API " + SheepApi.API_VERSION
                     + "  |  adapter " + SheepApi.adapterId())).left().row();
             panel.add(ctx.kit().mutedLabel("sheep-mod: " + sheepHome)).left().padBottom(4f).row();
-            panel.add(ctx.kit().mutedLabel("Toggle mods for the next launch (saved to sheep-mod/config.json); sheep.api stays enabled. F10 opens this panel."))
+            panel.add(ctx.kit().mutedLabel("Toggle mods / change load order for the next launch (saved to sheep-mod/config.json); sheep.api stays enabled. F10 opens this panel."))
                     .left().padBottom(8f).row();
 
             Table list = new Table(ctx.kit().skin());
@@ -543,28 +548,116 @@ public final class UiRuntime {
                 list.add(cb).width(36f).padRight(4f);
                 String state = mod.loaded ? "loaded" : (mod.disabled ? "disabled" : "enabled");
                 String line = mod.id + "  v" + mod.version + "  —  " + mod.name + "  [" + state + "]  <" + mod.source + ">";
-                list.add(ctx.kit().label(line)).left().padBottom(2f).row();
+                list.add(ctx.kit().label(line)).left().width(1010f).padBottom(2f);
+                TextButton up = ctx.kit().button("Up", new Runnable() {
+                    @Override public void run() {
+                        if (apiMod) return;
+                        try {
+                            ModManagerData.move(sheepHome, currentOrder, mod.id, -1);
+                            refreshModManagerSoon();
+                        } catch (Throwable t) {
+                            if (Gdx.app != null) Gdx.app.error("[sheep-ui]", "Failed to move mod", t);
+                        }
+                    }
+                });
+                up.setDisabled(apiMod || currentOrder.indexOf(mod.id) <= 0);
+                list.add(up).width(56f).height(32f).padRight(2f);
+                TextButton down = ctx.kit().button("Dn", new Runnable() {
+                    @Override public void run() {
+                        if (apiMod) return;
+                        try {
+                            ModManagerData.move(sheepHome, currentOrder, mod.id, 1);
+                            refreshModManagerSoon();
+                        } catch (Throwable t) {
+                            if (Gdx.app != null) Gdx.app.error("[sheep-ui]", "Failed to move mod", t);
+                        }
+                    }
+                });
+                int idx = currentOrder.indexOf(mod.id);
+                down.setDisabled(apiMod || idx < 0 || idx >= currentOrder.size() - 1);
+                list.add(down).width(56f).height(32f).row();
             }
             ScrollPane modScroll = new ScrollPane(list, ctx.kit().skin());
             modScroll.setFadeScrollBars(false);
             modScroll.setScrollingDisabled(true, false);
-            panel.add(modScroll).width(1380f).height(330f).left().row();
+            panel.add(modScroll).width(1380f).height(310f).left().row();
 
-            panel.add(ctx.kit().mutedLabel("Recent log (latest.log)")).left().padTop(10f).padBottom(2f).row();
-            Label logLabel = ctx.kit().mutedLabel(ModManagerData.readLogTail(sheepHome, 18));
+            Table filterRow = new Table(ctx.kit().skin());
+            filterRow.left();
+            filterRow.add(ctx.kit().mutedLabel("Log filter:")).padRight(6f);
+            final TextField filterField = ctx.kit().textField(modManagerLogFilter, "text to filter latest.log");
+            filterRow.add(filterField).width(360f).height(38f).padRight(6f);
+            filterRow.add(ctx.kit().button("Apply", new Runnable() {
+                @Override public void run() {
+                    modManagerLogFilter = filterField.getText() == null ? "" : filterField.getText();
+                    refreshModManagerSoon();
+                }
+            })).width(110f).height(38f).padRight(4f);
+            filterRow.add(ctx.kit().button("Clear", new Runnable() {
+                @Override public void run() {
+                    modManagerLogFilter = "";
+                    refreshModManagerSoon();
+                }
+            })).width(110f).height(38f);
+            panel.add(filterRow).left().padTop(8f).padBottom(2f).row();
+
+            String rawTail = ModManagerData.readLogTail(sheepHome, 80);
+            String tail = rawTail;
+            if (modManagerLogFilter != null && !modManagerLogFilter.trim().isEmpty()) {
+                String q = modManagerLogFilter.toLowerCase(java.util.Locale.ROOT);
+                StringBuilder filtered = new StringBuilder();
+                for (String line : rawTail.split("\n")) {
+                    if (line.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                        if (filtered.length() > 0) filtered.append('\n');
+                        filtered.append(line);
+                    }
+                }
+                tail = filtered.length() == 0 ? "(no log lines match filter)" : filtered.toString();
+            }
+            if (tail.length() > 4000) tail = tail.substring(tail.length() - 4000);
+            Label logLabel = ctx.kit().mutedLabel(tail);
             ScrollPane logScroll = new ScrollPane(logLabel, ctx.kit().skin());
             logScroll.setFadeScrollBars(false);
             logScroll.setScrollingDisabled(true, false);
-            panel.add(logScroll).width(1380f).height(170f).left().row();
+            panel.add(logScroll).width(1380f).height(150f).left().row();
 
             Table buttons = new Table(ctx.kit().skin());
             buttons.add(ctx.kit().button("Refresh", new Runnable() {
                 @Override public void run() { refreshModManagerSoon(); }
-            })).width(180f).height(44f).padRight(8f);
+            })).width(150f).height(42f).padRight(6f);
+            buttons.add(ctx.kit().button("Self-Test", new Runnable() {
+                @Override public void run() {
+                    try {
+                        SelfTest.Result r = SheepApi.runSelfTest();
+                        modManagerSelfTest = r.summary();
+                        refreshModManagerSoon();
+                    } catch (Throwable t) {
+                        modManagerSelfTest = "Self-test failed: " + t;
+                        refreshModManagerSoon();
+                    }
+                }
+            })).width(150f).height(42f).padRight(6f);
+            buttons.add(ctx.kit().button("Reload Data", new Runnable() {
+                @Override public void run() {
+                    boolean ok = SheepApi.reloadData();
+                    modManagerSelfTest = ok ? "Data overlay reloaded." : "Data overlay reload failed (see log).";
+                    refreshModManagerSoon();
+                }
+            })).width(170f).height(42f).padRight(6f);
+            buttons.add(ctx.kit().button("Reload Scripts", new Runnable() {
+                @Override public void run() {
+                    boolean ok = SheepApi.reloadScripts();
+                    modManagerSelfTest = ok ? "Script mods reloaded." : "Script reload failed (see log).";
+                    refreshModManagerSoon();
+                }
+            })).width(180f).height(42f).padRight(6f);
             buttons.add(ctx.kit().button("Close", new Runnable() {
                 @Override public void run() { closeModManager(); }
-            })).width(180f).height(44f);
-            panel.add(buttons).padTop(10f).left().row();
+            })).width(150f).height(42f);
+            panel.add(buttons).padTop(8f).left().row();
+            if (modManagerSelfTest != null && !modManagerSelfTest.isEmpty()) {
+                panel.add(ctx.kit().mutedLabel(modManagerSelfTest.replace('\n', ' '))).left().padTop(4f).row();
+            }
 
             root.add(panel).width(1460f);
             return root;
@@ -1004,6 +1097,17 @@ public final class UiRuntime {
             bind("sheep.builtin.modManager", Input.Keys.F10, new Runnable() {
                 @Override public void run() { openModManager(); }
             });
+            try {
+                if (SheepApiRuntime.get() != null && SheepApiRuntime.get().context().isDevMode()) {
+                    bind("sheep.builtin.reloadData", Input.Keys.F11, new Runnable() {
+                        @Override public void run() { SheepApi.reloadData(); }
+                    });
+                    bind("sheep.builtin.reloadScripts", Input.Keys.F12, new Runnable() {
+                        @Override public void run() { SheepApi.reloadScripts(); }
+                    });
+                }
+            } catch (Throwable ignored) {
+            }
             if (!overlays.containsKey(TOOLBAR_OVERLAY_ID)) {
                 rebuildMenuToolbar();
             }

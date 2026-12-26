@@ -14,7 +14,7 @@ import java.nio.file.Paths;
  */
 public final class SheepFiles implements Files {
     private final Files delegate;
-    private final OverlayEngine overlay;
+    private volatile OverlayEngine overlay;
     private final Path gameRoot;
 
     public SheepFiles(Files delegate, OverlayEngine overlay, Path gameRoot) {
@@ -34,6 +34,13 @@ public final class SheepFiles implements Files {
 
     public OverlayEngine overlay() {
         return overlay;
+    }
+
+    /** Replaces the overlay source used for subsequent reads (data hot reload). */
+    public void setOverlay(OverlayEngine overlay) {
+        if (overlay != null) {
+            this.overlay = overlay;
+        }
     }
 
     FileHandle wrap(FileHandle handle, String rel) {

@@ -68,6 +68,16 @@ class ModManagerDataTest {
         Files.write(home.resolve("config.json"), "{broken".getBytes(StandardCharsets.UTF_8));
         assertThrows(java.io.IOException.class, () -> ModManagerData.setDisabled(home, "test.zeta", false));
 
+        // Reorder preserves disabled and writes normalized order
+        Files.write(home.resolve("config.json"),
+                "{\"disabled\":[\"test.zeta\"],\"order\":[\"test.folder\",\"test.zeta\",\"test.alpha\"]}"
+                        .getBytes(StandardCharsets.UTF_8));
+        List<String> moved = ModManagerData.move(home, Arrays.asList("test.folder", "test.zeta", "test.alpha"), "test.alpha", -1);
+        assertEquals(Arrays.asList("test.folder", "test.alpha", "test.zeta"), moved);
+        ModManagerData.ConfigState afterMove = ModManagerData.loadConfig(home);
+        assertEquals(Arrays.asList("test.folder", "test.alpha", "test.zeta"), afterMove.order);
+        assertTrue(afterMove.disabled.contains("test.zeta"));
+
         Path logs = home.resolve(".sheep").resolve("logs");
         Files.createDirectories(logs);
         Files.write(logs.resolve("latest.log"), "l1\nl2\nl3\nl4\n".getBytes(StandardCharsets.UTF_8));

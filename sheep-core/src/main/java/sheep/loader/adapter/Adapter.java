@@ -12,8 +12,8 @@ import java.util.Map;
 
 /** Version adapter descriptor for one exact original executable. */
 public final class Adapter {
-    public static final String LOADER_VERSION = "0.8.5";
-    public static final String API_VERSION = "0.8.5";
+    public static final String LOADER_VERSION = "0.9.0";
+    public static final String API_VERSION = "0.9.0";
 
     public final String adapterId;
     public final String gameVersion;

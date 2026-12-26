@@ -35,8 +35,8 @@ import sheep.loader.adapter.AdapterGenerator;
  * game files; all managed files live under {@code <game>/sheep-mod/.sheep}.
  */
 public final class InstallerMain {
-    static final String LOADER_VERSION = "0.8.5";
-    private static final String API_VERSION = "0.8.5";
+    static final String LOADER_VERSION = "0.9.0";
+    private static final String API_VERSION = "0.9.0";
     private static final String[] TEMPLATES = {
             "sheep-play.bat", "sheep-play-debug.bat", "sheep-doctor.bat", "sheep-safe-mode.bat", "sheep-manager.bat",
             "sheep-play.sh", "sheep-play-debug.sh", "sheep-doctor.sh", "sheep-safe-mode.sh", "sheep-manager.sh"
@@ -82,11 +82,14 @@ public final class InstallerMain {
             if ("--purge".equals(a) || "--help".equals(a) || "-h".equals(a) || "--json".equals(a)
                     || "--verbose".equals(a) || "--debug".equals(a) || "--safe-mode".equals(a)
                     || "--disable-steam-api".equals(a) || "--no-update-check".equals(a)
-                    || "--force".equals(a) || "--headless".equals(a)) {
+                    || "--force".equals(a) || "--headless".equals(a) || "--dry-run".equals(a)
+                    || "--quiet".equals(a)) {
                 flags.add(a);
             } else if ("--game-dir".equals(a) || "--game-path".equals(a) || "--payload".equals(a)
                     || "--lang".equals(a) || "--disable-mod".equals(a) || "--exe".equals(a)
-                    || "--output".equals(a)) {
+                    || "--output".equals(a) || "--sha256".equals(a) || "--name".equals(a)
+                    || "--index".equals(a) || "--key".equals(a) || "--public-key".equals(a)
+                    || "--type".equals(a) || "--id".equals(a) || "--output-dir".equals(a)) {
                 if (i + 1 >= args.length) {
                     throw new UsageException("missing value for " + a);
                 }
@@ -109,6 +112,22 @@ public final class InstallerMain {
                 values.put("--exe", a.substring("--exe=".length()));
             } else if (a.startsWith("--output=")) {
                 values.put("--output", a.substring("--output=".length()));
+            } else if (a.startsWith("--output-dir=")) {
+                values.put("--output-dir", a.substring("--output-dir=".length()));
+            } else if (a.startsWith("--sha256=")) {
+                values.put("--sha256", a.substring("--sha256=".length()));
+            } else if (a.startsWith("--name=")) {
+                values.put("--name", a.substring("--name=".length()));
+            } else if (a.startsWith("--index=")) {
+                values.put("--index", a.substring("--index=".length()));
+            } else if (a.startsWith("--key=")) {
+                values.put("--key", a.substring("--key=".length()));
+            } else if (a.startsWith("--public-key=")) {
+                values.put("--public-key", a.substring("--public-key=".length()));
+            } else if (a.startsWith("--type=")) {
+                values.put("--type", a.substring("--type=".length()));
+            } else if (a.startsWith("--id=")) {
+                values.put("--id", a.substring("--id=".length()));
             } else if (a.startsWith("--lang=")) {
                 values.put("--lang", a.substring("--lang=".length()));
             } else if (a.startsWith("--disable-mod=")) {
@@ -169,6 +188,36 @@ public final class InstallerMain {
             Path gameDir = resolveGameDir(values.get("--game-dir"));
             return UpdateChecker.print(gameDir, flags.contains("--force"), System.out);
         }
+        if ("new-mod".equals(command)) {
+            if (positional.size() != 1) throw new UsageException("new-mod expects a target directory");
+            return ModTools.newMod(Paths.get(positional.get(0)), values.get("--id"), values.get("--type"), System.out);
+        }
+        if ("keygen".equals(command)) {
+            Path dir = values.get("--output-dir") == null ? null : Paths.get(values.get("--output-dir"));
+            return ModTools.keygen(dir, System.out);
+        }
+        if ("sign-mod".equals(command)) {
+            if (positional.size() != 1) throw new UsageException("sign-mod expects a mod jar or folder");
+            return ModTools.signMod(Paths.get(positional.get(0)), values.get("--key"), System.out);
+        }
+        if ("verify-mod".equals(command)) {
+            if (positional.size() != 1) throw new UsageException("verify-mod expects a mod jar or folder");
+            return ModTools.verifyMod(Paths.get(positional.get(0)), values.get("--key") != null ? values.get("--key") : values.get("--public-key"), System.out);
+        }
+        if ("install-mod".equals(command)) {
+            if (positional.size() != 1) throw new UsageException("install-mod expects a mod jar/folder path or http(s) URL");
+            Path gameDir = resolveGameDir(values.get("--game-dir"));
+            return ModTools.installMod(gameDir, positional.get(0), values.get("--sha256"), values.get("--name"), flags.contains("--force"), System.out);
+        }
+        if ("registry-install".equals(command)) {
+            if (positional.size() != 1) throw new UsageException("registry-install expects a mod id");
+            Path gameDir = resolveGameDir(values.get("--game-dir"));
+            return ModTools.registryInstall(gameDir, positional.get(0), values.get("--index"), flags.contains("--force"), System.out);
+        }
+        if ("import-workshop".equals(command)) {
+            Path gameDir = resolveGameDir(values.get("--game-dir"));
+            return ModTools.importWorkshop(gameDir, flags.contains("--force"), System.out);
+        }
         if (!positional.isEmpty()) {
             throw new UsageException("unexpected positional argument: " + positional.get(0));
         }
@@ -189,6 +238,10 @@ public final class InstallerMain {
             }
             case "launch":
                 return launchGame(gameDir, flags, disableMods);
+            case "portable":
+                return portableLaunch(gameDir, resolvePayload(values.get("--payload")), flags, disableMods);
+            case "rollback":
+                return rollback(gameDir);
             case "uninstall":
                 return uninstall(gameDir, flags.contains("--purge"));
             case "version":
@@ -255,6 +308,16 @@ public final class InstallerMain {
         out.println("  explain-path <path>              Explain which mods override/patch a game-relative file");
         out.println("  launch       [--debug|--safe-mode] [--disable-mod <id>] [--disable-steam-api]");
         out.println("                                   Launch the game through the installed launcher scripts");
+        out.println("  portable     [--dry-run] [--debug|--safe-mode] [--disable-mod <id>]");
+        out.println("                                   Lightweight launch without installing into the game directory");
+        out.println("  rollback                         Restore the previous installed loader backup");
+        out.println("  new-mod      <dir> [--id <id>] [--type data|script|code|mixin]  Scaffold a new mod");
+        out.println("  install-mod  <path|url> [--sha256 <hex>] [--name <file>] [--force]  Install a mod into sheep-mod/");
+        out.println("  registry-install <id> [--index <file|url>] [--force]  Install a mod from a JSON registry index");
+        out.println("  import-workshop [--game-dir <dir>] [--force]  Import sheep-format Steam Workshop mods");
+        out.println("  keygen       [--output-dir <dir>]  Generate an RSA mod signing key pair");
+        out.println("  sign-mod     <jar|dir> --key <private.key>  Write <mod>.sheep.sig sidecar signature");
+        out.println("  verify-mod   <jar|dir> [--public-key <key>] Verify .sheep.sig signature and file manifest");
         out.println("  gui          [--lang en|zh_CN|zh_TW]  Open the graphical manager (also opens when run with no args)");
         out.println("  gen-adapter  <aoh3.exe|game.jar> [--output <file>]  Auto-generate an adapter for a newer game build (validates hook targets)");
         out.println("  check-update [--force]           Check configured update source (SHEEP_UPDATE_URL / update-source.txt)");
@@ -376,6 +439,7 @@ public final class InstallerMain {
 
         Path sheepHome = gameDir.resolve("sheep-mod");
         Path dotSheep = sheepHome.resolve(".sheep");
+        backupInstall(sheepHome, dotSheep);
         Path dirLoader = dotSheep.resolve("loader");
         Path dirLib = dotSheep.resolve("lib");
         Path dirApi = dotSheep.resolve("api");
@@ -440,6 +504,282 @@ public final class InstallerMain {
             System.out.println("[sheep] WARNING: jre/bin/javaw.exe not found; sheep-play.bat expects the bundled JRE.");
         }
         return 0;
+    }
+
+    private static void backupInstall(Path sheepHome, Path dotSheep) {
+        if (!Files.isRegularFile(dotSheep.resolve("state.json"))) {
+            return;
+        }
+        Path tmp = dotSheep.resolve("backup.new");
+        Path backup = dotSheep.resolve("backup");
+        try {
+            deleteRecursively(tmp);
+            Files.createDirectories(tmp);
+            for (String sub : new String[]{"loader", "lib", "adapters", "bin"}) {
+                Path src = dotSheep.resolve(sub);
+                if (Files.isDirectory(src)) {
+                    copyDirectory(src, tmp.resolve(sub));
+                }
+            }
+            for (String f : new String[]{"state.json", "manifest.sha256"}) {
+                Path src = dotSheep.resolve(f);
+                if (Files.isRegularFile(src)) {
+                    Files.copy(src, tmp.resolve(f), StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            Path api = sheepHome.resolve("sheep-api.jar");
+            if (Files.isRegularFile(api)) {
+                Files.copy(api, tmp.resolve("sheep-api.jar"), StandardCopyOption.REPLACE_EXISTING);
+            }
+            deleteRecursively(backup);
+            Files.move(tmp, backup);
+        } catch (Exception e) {
+            System.err.println("[sheep] Warning: could not create install backup: " + e.getMessage());
+            try { deleteRecursively(tmp); } catch (Exception ignored) {}
+        }
+    }
+
+    static int rollback(Path gameDir) throws IOException {
+        Path sheepHome = gameDir.resolve("sheep-mod");
+        Path dotSheep = sheepHome.resolve(".sheep");
+        Path backup = dotSheep.resolve("backup");
+        if (!Files.isRegularFile(backup.resolve("state.json"))) {
+            System.err.println("[sheep] No install backup found under " + backup);
+            return 1;
+        }
+        for (String sub : new String[]{"loader", "lib", "adapters", "bin"}) {
+            Path dst = dotSheep.resolve(sub);
+            Path src = backup.resolve(sub);
+            if (Files.isDirectory(src)) {
+                deleteRecursively(dst);
+                copyDirectory(src, dst);
+            }
+        }
+        for (String f : new String[]{"state.json", "manifest.sha256"}) {
+            Path src = backup.resolve(f);
+            if (Files.isRegularFile(src)) {
+                Files.copy(src, dotSheep.resolve(f), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        Path api = backup.resolve("sheep-api.jar");
+        if (Files.isRegularFile(api)) {
+            Files.copy(api, sheepHome.resolve("sheep-api.jar"), StandardCopyOption.REPLACE_EXISTING);
+        }
+        String stateText = new String(Files.readAllBytes(dotSheep.resolve("state.json")), StandardCharsets.UTF_8);
+        System.out.println("[sheep] Rolled back to loader " + jsonString(stateText, "loaderVersion", "?")
+                + " (adapter " + jsonString(stateText, "adapterId", "?") + ")");
+        return 0;
+    }
+
+    private static void copyDirectory(Path src, Path dst) throws IOException {
+        final Path from = src.toAbsolutePath().normalize();
+        final Path to = dst.toAbsolutePath().normalize();
+        Files.walkFileTree(from, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                Files.createDirectories(to.resolve(from.relativize(dir).toString()));
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                Path out = to.resolve(from.relativize(file).toString());
+                if (out.getParent() != null) Files.createDirectories(out.getParent());
+                Files.copy(file, out, StandardCopyOption.REPLACE_EXISTING);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Portable (lightweight, no-install) launch
+    // ------------------------------------------------------------------
+
+    static int portableLaunch(Path gameDir, Path payload, List<String> flags, List<String> disableMods) throws Exception {
+        final Path game = gameDir.toAbsolutePath().normalize();
+        Path target = GameTarget.resolve(game);
+        if (target == null) {
+            System.err.println("[sheep] aoh3.exe / game.jar not found in " + game);
+            return 2;
+        }
+        Path srcAgent = payload.resolve("loader").resolve("sheep-agent.jar");
+        Path srcApi = payload.resolve("api").resolve("sheep-api.jar");
+        Path srcLib = payload.resolve("lib");
+        if (!Files.isRegularFile(srcAgent) || !Files.isRegularFile(srcApi) || !Files.isDirectory(srcLib)) {
+            System.err.println("[sheep] Incomplete release payload under " + payload);
+            return 2;
+        }
+        String sha = sha256(target);
+        Path portableRoot = Paths.get(System.getProperty("user.home", "."), ".sheep", "portable", sha.substring(0, 12))
+                .toAbsolutePath().normalize();
+        Path portableHome = portableRoot.resolve("sheep-mod");
+        Path dotSheep = portableHome.resolve(".sheep");
+        Files.createDirectories(dotSheep.resolve("loader"));
+        Files.createDirectories(dotSheep.resolve("lib"));
+        Files.createDirectories(dotSheep.resolve("adapters"));
+        Files.createDirectories(dotSheep.resolve("logs"));
+        Files.createDirectories(dotSheep.resolve("cache"));
+        copy(srcAgent, dotSheep.resolve("loader").resolve("sheep-agent.jar"));
+        deleteChildren(dotSheep.resolve("lib"));
+        for (Path lib : listFiles(srcLib)) {
+            copy(lib, dotSheep.resolve("lib").resolve(lib.getFileName().toString()));
+        }
+        copy(srcApi, portableHome.resolve("sheep-api.jar"));
+        String adapterText;
+        Path srcAdapter = payload.resolve("adapters").resolve(sha + ".json");
+        if (Files.isRegularFile(srcAdapter)) {
+            adapterText = new String(Files.readAllBytes(srcAdapter), StandardCharsets.UTF_8);
+        } else {
+            AdapterGenerator.Result gen = AdapterGenerator.generate(target);
+            if (!gen.supported) {
+                System.err.println("[sheep] Unsupported game version for portable launch: " + gen.missingRequired);
+                return 2;
+            }
+            adapterText = gen.json;
+        }
+        deleteChildren(dotSheep.resolve("adapters"));
+        write(dotSheep.resolve("adapters").resolve(sha + ".json"), adapterText.getBytes(StandardCharsets.UTF_8));
+        // Sync user mods from <game>/sheep-mod (excluding loader state and sheep-api.jar).
+        Path gameSheep = game.resolve("sheep-mod");
+        if (Files.isDirectory(gameSheep)) {
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(gameSheep)) {
+                for (Path child : stream) {
+                    String name = child.getFileName().toString();
+                    if ("sheep-api.jar".equals(name) || "backup".equals(name)) continue;
+                    if (Files.isDirectory(child)) {
+                        if (!Files.isRegularFile(child.resolve("mod.json"))) continue;
+                        Path dst = portableHome.resolve(name);
+                        deleteRecursively(dst);
+                        copyDirectory(child, dst);
+                    } else if (Files.isRegularFile(child) && name.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
+                        copy(child, portableHome.resolve(name));
+                    } else if (Files.isRegularFile(child) && "config.json".equals(name)) {
+                        Path dst = portableHome.resolve(name);
+                        if (!Files.isRegularFile(dst) || Files.getLastModifiedTime(child).compareTo(Files.getLastModifiedTime(dst)) > 0) {
+                            copy(child, dst);
+                        }
+                    }
+                }
+            }
+        }
+
+        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+        boolean debug = flags.contains("--debug");
+        boolean safe = flags.contains("--safe-mode");
+        List<String> jvm = new ArrayList<String>();
+        if (safe) jvm.add("-Dsheep.safeMode=true");
+        if (debug) jvm.add("-Dsheep.debug=true");
+        if (flags.contains("--disable-steam-api")) jvm.add("-Dsheep.disableSteam=true");
+        if (!disableMods.isEmpty()) {
+            StringBuilder sb = new StringBuilder("-Dsheep.disableMods=");
+            for (int i = 0; i < disableMods.size(); i++) {
+                if (i > 0) sb.append(',');
+                sb.append(disableMods.get(i));
+            }
+            jvm.add(sb.toString());
+        }
+        List<String> cmd = new ArrayList<String>();
+        if (windows) {
+            Path javaExe = game.resolve("jre").resolve("bin").resolve("javaw.exe");
+            if (!Files.isRegularFile(javaExe)) javaExe = game.resolve("jre").resolve("bin").resolve("java.exe");
+            if (!Files.isRegularFile(javaExe)) {
+                System.err.println("[sheep] Bundled JRE not found under " + game.resolve("jre"));
+                return 2;
+            }
+            cmd.add(javaExe.toString());
+            cmd.addAll(jvm);
+            cmd.add("-Dsheep.gameDir=" + game);
+            cmd.add("-Dsheep.home=" + portableHome);
+            cmd.add("-javaagent:" + dotSheep.resolve("loader").resolve("sheep-agent.jar"));
+            cmd.add("-cp");
+            cmd.add(target.toString());
+            cmd.add("aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher");
+        } else {
+            String wine = System.getenv("SHEEP_WINE") == null ? "wine" : System.getenv("SHEEP_WINE");
+            String gameWin = winepath(game);
+            String homeWin = winepath(portableHome);
+            String dotWin = winepath(dotSheep);
+            boolean canRun = commandExists(wine) && commandExists("winepath") && gameWin != null && homeWin != null && dotWin != null;
+            if (flags.contains("--dry-run") && !canRun) {
+                gameWin = game + " (winepath unavailable)";
+                homeWin = portableHome + " (winepath unavailable)";
+                dotWin = dotSheep + " (winepath unavailable)";
+            } else if (!canRun) {
+                System.err.println("[sheep] Wine/winepath not available for portable launch on Linux.");
+                return 2;
+            }
+            cmd.add(wine);
+            cmd.add(gameWin + "\\jre\\bin\\java.exe");
+            cmd.addAll(jvm);
+            cmd.add("-Dsheep.gameDir=" + gameWin);
+            cmd.add("-Dsheep.home=" + homeWin);
+            cmd.add("-javaagent:" + dotWin + "\\loader\\sheep-agent.jar");
+            cmd.add("-cp");
+            cmd.add(gameWin + "\\" + target.getFileName());
+            cmd.add("aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher");
+        }
+        System.out.println("[sheep] Portable sheep home: " + portableHome);
+        if (flags.contains("--dry-run")) {
+            StringBuilder sb = new StringBuilder("[dry-run] ");
+            for (String c : cmd) {
+                if (sb.length() > 10) sb.append(' ');
+                sb.append(c.contains(" ") ? "\"" + c + "\"" : c);
+            }
+            System.out.println(sb);
+            return 0;
+        }
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(game.toFile());
+        pb.inheritIO();
+        if (!windows) pb.environment().put("WINEDEBUG", System.getenv("WINEDEBUG") == null ? "-all" : System.getenv("WINEDEBUG"));
+        return pb.start().waitFor();
+    }
+
+    private static List<Path> listFiles(Path dir) throws IOException {
+        List<Path> out = new ArrayList<Path>();
+        if (!Files.isDirectory(dir)) return out;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.jar")) {
+            for (Path p : stream) if (Files.isRegularFile(p)) out.add(p);
+        }
+        Collections.sort(out);
+        return out;
+    }
+
+    private static String winepath(Path path) {
+        Path errFile = null;
+        try {
+            errFile = Files.createTempFile("sheep-winepath-", ".err");
+            Process p = new ProcessBuilder("winepath", "-w", path.toString())
+                    .redirectError(ProcessBuilder.Redirect.to(errFile.toFile())).start();
+            java.io.InputStream in = p.getInputStream();
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] b = new byte[1024];
+            int n;
+            while ((n = in.read(b)) != -1) buf.write(b, 0, n);
+            int code = p.waitFor();
+            if (code != 0) return null;
+            String s = new String(buf.toByteArray(), StandardCharsets.UTF_8).trim();
+            int nl = s.lastIndexOf('\n');
+            if (nl >= 0) s = s.substring(nl + 1).trim();
+            return s.isEmpty() ? null : s;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (errFile != null) {
+                try { Files.deleteIfExists(errFile); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private static boolean commandExists(String cmd) {
+        try {
+            Process p = new ProcessBuilder(cmd, "--version").redirectErrorStream(true).start();
+            p.getInputStream().close();
+            p.waitFor();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static void writeManifest(Path dotSheep, Path state) throws IOException {
@@ -584,6 +924,9 @@ public final class InstallerMain {
             notes.add("sheep-api.jar mod is not present in sheep-mod (only mods depending on sheep.api will be disabled)");
         }
 
+        if (Files.isRegularFile(dotSheep.resolve("recovery-needed"))) {
+            notes.add("recovery-needed marker present: previous launches failed twice; next launch via sheep-play will start in safe mode");
+        }
         Path latestLog = dotSheep.resolve("logs").resolve("latest.log");
         if (Files.isRegularFile(latestLog)) {
             List<String> logLines = Files.readAllLines(latestLog, StandardCharsets.UTF_8);

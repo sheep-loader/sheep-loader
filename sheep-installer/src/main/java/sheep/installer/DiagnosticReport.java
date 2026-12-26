@@ -64,9 +64,14 @@ final class DiagnosticReport {
             put(zip, "doctor.txt", captureDoctor(game));
             put(zip, "overlay.txt", captureOverlay(game));
             put(zip, "mods.txt", buildMods(game, sheepHome));
+            put(zip, "workshop.txt", WorkshopBridge.describe(game));
             addIfExists(zip, dotSheep.resolve("state.json"), "state/state.json");
             addIfExists(zip, dotSheep.resolve("last-run.json"), "state/last-run.json");
             addIfExists(zip, dotSheep.resolve("last-failure.json"), "state/last-failure.json");
+            addIfExists(zip, dotSheep.resolve("recovery.json"), "state/recovery.json");
+            addIfExists(zip, dotSheep.resolve("recovery-needed"), "state/recovery-needed");
+            addIfExists(zip, dotSheep.resolve("reports").resolve("selftest-report.json"), "reports/selftest-report.json");
+            addIfExists(zip, dotSheep.resolve("backup").resolve("state.json"), "state/backup-state.json");
             addIfExists(zip, dotSheep.resolve("manifest.sha256"), "state/manifest.sha256");
             addIfExists(zip, sheepHome.resolve("config.json"), "state/config.json");
             addIfExists(zip, dotSheep.resolve("logs").resolve("latest.log"), "logs/latest.log");

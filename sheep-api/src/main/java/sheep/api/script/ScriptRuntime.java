@@ -9,6 +9,8 @@ import sheep.loader.json.Json;
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineFactory;
 import javax.script.ScriptEngineManager;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,6 +32,7 @@ import java.util.zip.ZipFile;
  */
 public final class ScriptRuntime {
     private static final List<String> LOADED = Collections.synchronizedList(new ArrayList<String>());
+    private static final List<ScriptFacade> ACTIVE = new ArrayList<ScriptFacade>();
 
     private ScriptRuntime() {
     }
@@ -43,18 +46,54 @@ public final class ScriptRuntime {
     public static void loadAll(LoaderContext context) {
         if (context == null) return;
         SheepLogger log = context.logger();
-        ScriptEngineManager manager = new ScriptEngineManager(ScriptRuntime.class.getClassLoader());
-        ScriptEngine probe = createEngine(manager);
-        if (probe == null) {
-            log.warn("Script mods skipped: no JavaScript (Nashorn) engine in this JRE");
-            return;
-        }
+        disposeAll();
+        List<Object[]> jobs = new ArrayList<Object[]>();
         for (ModInfo mod : context.loadedMods()) {
             if ("sheep.api".equals(mod.id())) continue;
             List<String> scripts = manifestScripts(mod);
             for (String script : scripts) {
-                loadScript(manager, context, mod, script);
+                jobs.add(new Object[]{mod, script, Boolean.valueOf(manifestSandbox(mod))});
             }
+        }
+        if (jobs.isEmpty()) {
+            return; // lazy: do not start a JS engine when no script mods exist
+        }
+        ScriptEngineManager manager = new ScriptEngineManager(ScriptRuntime.class.getClassLoader());
+        boolean anyEngine = createEngine(manager) != null || createSandboxEngine() != null;
+        if (!anyEngine) {
+            log.warn("Script mods skipped: no JavaScript (Nashorn) engine in this JRE");
+            return;
+        }
+        for (Object[] job : jobs) {
+            ModInfo mod = (ModInfo) job[0];
+            String script = (String) job[1];
+            boolean sandbox = Boolean.TRUE.equals(job[2]);
+            loadScript(manager, context, mod, script, sandbox);
+        }
+    }
+
+    public static void reloadAll(LoaderContext context) {
+        loadAll(context);
+    }
+
+    public static synchronized void disposeAll() {
+        List<ScriptFacade> copy = new ArrayList<ScriptFacade>(ACTIVE);
+        ACTIVE.clear();
+        LOADED.clear();
+        for (ScriptFacade f : copy) {
+            try { f.dispose(); } catch (Throwable ignored) {}
+        }
+    }
+
+    static boolean manifestSandbox(ModInfo mod) {
+        try {
+            String json = readResourceText(mod, "mod.json");
+            if (json == null) return false;
+            Map<String, Object> root = Json.parseObject(json);
+            Object v = root.get("scriptSandbox");
+            return Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v));
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -83,7 +122,49 @@ public final class ScriptRuntime {
         return null;
     }
 
-    private static void loadScript(ScriptEngineManager manager, LoaderContext context, ModInfo mod, String scriptPath) {
+    /**
+     * Creates a Nashorn engine with a ClassFilter that blocks Java.type access
+     * to everything except a small safe allow-list. Uses reflection so the
+     * code compiles on both Java 8 (jdk.nashorn) and standalone nashorn-core.
+     */
+    static ScriptEngine createSandboxEngine() {
+        ClassLoader cl = ScriptRuntime.class.getClassLoader();
+        String[][] candidates = {
+                {"jdk.nashorn.api.scripting.NashornScriptEngineFactory", "jdk.nashorn.api.scripting.ClassFilter"},
+                {"org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory", "org.openjdk.nashorn.api.scripting.ClassFilter"}
+        };
+        final java.util.Set<String> allowed = new java.util.HashSet<String>(java.util.Arrays.asList(
+                "java.lang.String", "java.lang.StringBuilder", "java.lang.Math", "java.lang.Integer",
+                "java.lang.Long", "java.lang.Double", "java.lang.Float", "java.lang.Boolean",
+                "java.util.ArrayList", "java.util.HashMap", "java.util.HashSet", "java.util.Arrays",
+                "java.util.Collections", "java.util.List", "java.util.Map", "java.util.Set"
+        ));
+        for (String[] names : candidates) {
+            try {
+                Class<?> factoryCls = Class.forName(names[0], true, cl);
+                final Class<?> filterCls = Class.forName(names[1], true, cl);
+                Object factory = factoryCls.getConstructor().newInstance();
+                Object filter = Proxy.newProxyInstance(cl, new Class<?>[]{filterCls}, new java.lang.reflect.InvocationHandler() {
+                    @Override
+                    public Object invoke(Object proxy, Method method, Object[] args) {
+                        if ("exposeToScripts".equals(method.getName()) && args != null && args.length == 1) {
+                            String name = String.valueOf(args[0]);
+                            return Boolean.valueOf(allowed.contains(name));
+                        }
+                        return Boolean.FALSE;
+                    }
+                });
+                Method getEngine = factoryCls.getMethod("getScriptEngine", filterCls);
+                Object raw = getEngine.invoke(factory, filter);
+                if (raw instanceof ScriptEngine) return (ScriptEngine) raw;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static void loadScript(ScriptEngineManager manager, LoaderContext context, ModInfo mod,
+                                   String scriptPath, boolean sandbox) {
         SheepLogger log = context.logger();
         String id = mod.id() + ":" + scriptPath;
         String source;
@@ -97,9 +178,10 @@ public final class ScriptRuntime {
             log.error("Script " + id + " not found in mod " + mod.id());
             return;
         }
-        ScriptEngine engine = createEngine(manager);
+        ScriptEngine engine = sandbox ? createSandboxEngine() : createEngine(manager);
         if (engine == null) {
-            log.error("Script " + id + " skipped: unable to create JavaScript engine");
+            log.error("Script " + id + " skipped: unable to create " + (sandbox ? "sandboxed " : "")
+                    + "JavaScript engine");
             return;
         }
         ScriptFacade facade = new ScriptFacade(mod.id(), scriptPath, log);
@@ -109,7 +191,10 @@ public final class ScriptRuntime {
         try {
             engine.eval(source);
             LOADED.add(id);
-            log.info("Loaded script mod script " + id);
+            synchronized (ACTIVE) {
+                ACTIVE.add(facade);
+            }
+            log.info("Loaded script mod script " + id + (sandbox ? " [sandbox]" : ""));
         } catch (Throwable t) {
             facade.dispose();
             log.error("Script " + id + " failed to load: " + t.getMessage(), t);

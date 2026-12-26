@@ -117,17 +117,24 @@ public final class ScriptFacade {
         return "[script:" + modId + ":" + scriptId + "] ";
     }
 
+    /** Resolves an event name (case-insensitive) to its typed event class; throws when unknown. */
+    public static Class<?> eventTypeFor(String eventName) {
+        if (eventName == null) throw new IllegalArgumentException("event name is required");
+        Class<?> type = EVENT_TYPES.get(eventName.toLowerCase(java.util.Locale.ROOT));
+        if (type == null) {
+            throw new IllegalArgumentException("unknown event: " + eventName
+                    + " (see docs/SCRIPTING.md for supported names)");
+        }
+        return type;
+    }
+
     /** Event names are case-insensitive, e.g. "gameReady", "warDeclare", "frame". */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public Subscription on(String eventName, final Consumer<Object> listener) {
         if (eventName == null || listener == null) {
             throw new IllegalArgumentException("event name and listener are required");
         }
-        Class<?> type = EVENT_TYPES.get(eventName.toLowerCase(java.util.Locale.ROOT));
-        if (type == null) {
-            throw new IllegalArgumentException("unknown script event: " + eventName
-                    + " (see docs/SCRIPTING.md for supported names)");
-        }
+        final Class<?> type = eventTypeFor(eventName);
         final Subscription sub = SheepApi.events().on((Class) type, (Consumer) new Consumer<Object>() {
             @Override
             public void accept(Object event) {

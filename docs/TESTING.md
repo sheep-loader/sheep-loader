@@ -12,7 +12,7 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 ```
 
 通过标准：
-- Maven 全部测试通过（含 `GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 16 类 / 55 Hook、`ModManagerDataTest`）。
+- Maven 全部测试通过（含 `GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`）。
 - `verify-release.py` 输出 `Release verification OK`，且包内**无** `examples/`、无游戏 class/资源。
 - 结果包 zip + `.sha256`、源码 zip + `.sha256` 生成。
 
@@ -42,6 +42,20 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 - [ ] `preflight` 对无效 JSON 补丁输出 `[problem] invalid patch ...`；构造两个 mod 覆盖同一目标输出 `[conflict]`；`scripts/` 目录不出现在 overlay targets。
 - [ ] 从源码 `examples/example-script-mod/` 复制脚本 mod 到 `sheep-mod/`（或自写），用 `check-mod` 通过；启动日志出现 `Loaded script mod script <mod>:main.js`；原生按钮/脚本事件在实机按 3.2 项验证。
 - [ ] 原生按钮注入：使用测试 mod 在 `MAIN_MENU` 注册 `NativeUi.addButton`，实机确认按钮出现并可点击；关闭后按钮从当前菜单移除。
+
+## 2.6 0.9.0 新增能力预检
+
+- [ ] `report` 生成包包含 `state/recovery.json`（存在时）、`reports/selftest-report.json`（运行过自测后）、`workshop.txt`；`doctor` 对 `recovery-needed` 给出提示。
+- [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
+- [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有 SAFE MODE），成功 ready 后 marker 被删除。
+- [ ] 游戏内 Mod Manager：Up/Dn 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 latest.log；Self-Test 生成 `selftest-report.json` 且全部通过；Reload Data/Reload Scripts 后日志出现 reload 记录。
+- [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
+- [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
+- [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 mod 文件后 `verify-mod` 失败。
+- [ ] `install-mod <local jar/folder>` 成功放入 `sheep-mod/` 且 `doctor` 可见；sha256 不匹配时拒绝；`registry-install` 配合本地 `registry-index.json` 成功；`import-workshop` 在存在 Steam Workshop 目录时正确识别 sheep 格式与官方 mod.txt 格式。
+- [ ] 声明式规则：从源码复制/构建 `examples/example-rules-mod/` 到 `sheep-mod/`，启动日志含 `[rules:sheep.example.rules:rules/main.json] loaded 2 rule(s)`；`turnStart` 日志出现。
+- [ ] 脚本沙箱：脚本 mod 声明 `"scriptSandbox": true` 时 `Java.type('java.io.File')` 被拦截，`Sheep` 门面与白名单类可用；未声明时行为不变。
+- [ ] 无效 JSON 覆盖结果（例如 full-file 覆盖一个 `.json` 为非法内容）时 `preflight` 报 `invalid JSON overlay result`。
 
 ## 3. PC 实机 smoke test（每个构建）
 
@@ -97,6 +111,8 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 - [ ] GUI 诊断页“导出诊断包”按钮成功生成并显示路径。
 - [ ] 手动把 `sheep-mod` 中的 `sheep-api.jar` 删除后（或在未安装目录）运行 `report`，报告仍能生成且明确说明缺失状态。
 - [ ] `check-mod`、`dump-overlay`、`explain-path` 对用户 mod 仍正常。
+- [ ] 手机端独立 GUI：`java -jar sheep-mobile-patcher.jar gui`（或 JAR 双击无参数）打开窗口，可选择 APK/输出/keystore，执行兼容性检查、改包并签名、`pack-mod` 转换；原 APK 不被修改。
+- [ ] `new-mod`、`keygen`、`sign-mod`、`verify-mod`、`install-mod`、`registry-install`、`import-workshop` CLI 按 `README` 示例运行通过。
 
 ## 4. 手机端验收（手机端随 1.0 发布时必做）
 

@@ -1,4 +1,4 @@
-# Sheep API 0.8.5
+# Sheep API 0.9.0
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -11,7 +11,7 @@ sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、动
 `sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
 
 ```json
-"dependencies": { "sheep.api": "^0.8.5" }
+"dependencies": { "sheep.api": "^0.9.0" }
 ```
 
 ---
@@ -37,9 +37,9 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
   "schema": 2,
   "id": "example.my_mod",
   "version": "1.0.0",
-  "loaderApi": "^0.8.5",
+  "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.8.5" },
+  "dependencies": { "sheep.api": "^0.9.0" },
   "entrypoints": { "main": "com.example.MyMod" },
   "mixins": ["example.my_mod.mixins.json"]
 }
@@ -181,14 +181,14 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 - 静态：`find(id)`、`findByTag(tag)`、`findByName(name)`、`all()`（按帧快照）、`player()`
 - 基础：`id()`、`name()`、`tag()`、`gold()`、`legacy()`、`manpower()`、`maxManpower()`、`monthlyIncome()`、`monthlyExpenses()`、`armyMaintenance()`、`regiments()`、`provinceCount()`、`provinces()`、`capitalProvinceId()`、`stabilityLost()`、`isAlive()`、`governmentId()`、`diplomacyPoints()`、`regimentsLimit()`、`researchPerMonth()`、`balance()`、`capital()`、`diplomacy()`、`economy()`、`atWarWith()`、`allies()`、`isAtWarWith(id)`、`isAlliedWith(id)`
-- 0.8.5 科技/贷款/厌战：`researchedTechnologyCount()`、`hasTechnology(techId)`、`activeResearchId()`、`researchProgress(techId)`、`researchLevel()`、`warWeariness()`、`loansCost()`、`loanCount()`、`loans()`、`loan(index)`（`LoanInfo`）
+- 0.9.0 科技/贷款/厌战：`researchedTechnologyCount()`、`hasTechnology(techId)`、`activeResearchId()`、`researchProgress(techId)`、`researchLevel()`、`warWeariness()`、`loansCost()`、`loanCount()`、`loans()`、`loan(index)`（`LoanInfo`）
 - 修改：`addGold(float)`、`setGold(float)`、`addManpower(double)`、`setManpower(double)`、`addDiplomacyPoints(float)`、`unwrap()`
 
 `Province`：
 
 - 静态：`find(id)`、`all()`（按帧快照）、`ownedBy(civId)`、`controlledBy(civId)`
 - 实例：`id()`、`ownerCivId()`、`occupiedByCivId()`、`wastelandLevel()`、`isWasteland()`、`income()`、`maintenance()`、`population()`、`baseDevelopment()`、`baseGrowthRate()`、`isCapital()`、`buildingsCount()`、`constructionCount()`、`devastation()`、`loot()`、`taxEfficiency()`、`manpowerEfficiency()`、`isUnderSiege()`、`siegeProgress()`、`name()`、`terrainId()`、`resourceId()`、`levelOfPort()`、`isSea()`、`isOccupied()`、`controllerCivId()`、`neighbors()`、`armies()`、`unwrapProvince()`
-- 0.8.5 完整数据层：`data()`、`data2()` … `data10()`、`populationData()`、`rawData(index)`（1–10，11 为人口数据，对应 `lProvincesData` … `lProvincesData10`、`lProvincesPopulation`）
+- 0.9.0 完整数据层：`data()`、`data2()` … `data10()`、`populationData()`、`rawData(index)`（1–10，11 为人口数据，对应 `lProvincesData` … `lProvincesData10`、`lProvincesPopulation`）
 - 修改：`setTaxEfficiency(float)`、`setDevastation(float)`、`setLoot(float)`
 
 `Army`：`all()`（按帧快照）、`findByKey(key)`、`inProvince(id)`、`ofCiv(civId)`、`playerArmies()`、`key()`、`civId()`、`provinceId()`、`morale()`、`regiments()`、`inMovement()`、`inBattle()`、`inRetreat()`、`unwrap()`。
@@ -199,7 +199,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 所有世界查询（`Civilization.all`、`Province.all`、`Army.all`）使用按帧快照缓存，并在生命周期事件（GameReady/Scenario/NewGame/SaveLoad/Shutdown）自动失效；同一帧内重复调用不会重复反射/分配。
 
-### 2.3 动作 API（0.8.5：`ActionResult`）
+### 2.3 动作 API（0.9.0：`ActionResult`）
 
 `SheepApi.actions()` 所有方法返回 `sheep.api.action.ActionResult`：`ok()`/`isSuccess()`、`action()`、`reason()`、`error()`、`toString()`。失败原因（未知 id、不在主线程、游戏拒绝、方法不存在、底层异常）都会记录到 mod 日志；**仅在主线程调用**，否则返回失败而非破坏游戏状态。
 
@@ -272,17 +272,17 @@ Hooks.Subscription cancel = SheepApi.hooks().onCancellable(Hooks.WAR_DECLARE_BEF
 ### 3.3 原版 UI 安全桥接
 
 - `NativeUi.currentScreen()`、`activeMenus()`、`topMenu()`、`allElements()`。
-- **安全修改队列（0.8.5）**：`NativeUi.enqueue(Runnable)` 把对原生菜单/元素的修改延迟到下一帧边界（主线程）执行，避免在原版绘制/迭代期间修改列表；`NativeUi.queuedMutations()` 查看待执行数量。建议所有 `NativeMenu.add/remove/clear`、元素文本/布局修改都放进 `enqueue`。
+- **安全修改队列（0.9.0）**：`NativeUi.enqueue(Runnable)` 把对原生菜单/元素的修改延迟到下一帧边界（主线程）执行，避免在原版绘制/迭代期间修改列表；`NativeUi.queuedMutations()` 查看待执行数量。建议所有 `NativeMenu.add/remove/clear`、元素文本/布局修改都放进 `enqueue`。
 - `NativeMenu`：`unwrap()`、`isVisible()/setVisible()`、`size()`、`element(i)`、`elements()`、`set(i, raw)`、`add(raw)`、`remove(i)`、`clear()`。
 - `NativeElement`：`unwrap()`、`type()`、`x/y/width/height`、`setPosition`、`setSize`、`isVisible/setVisible`、`isClickable/setClickable`、`text/setText`、`textToDraw()`、`setText2`、`isHovered`、`current/setCurrent`、`checkboxState/setCheckboxState`、`click()`、`rightClick()`、`value1/value2`、`setMin/setMax/updateSlider`、`updateHovered()`、`rawField/setRawField/hasNativeMethod`。
 - 类型化包装：`NativeElement.wrap(raw)` 返回 `NativeButton`（`isCheckboxButton()`, `setCheckbox(boolean)`）、`NativeText`（`textToDraw()`）、`NativeSlider`（`value1/value2`、`setMin/setMax/updateSlider`）。
 - 事件：`NativeElementClickEvent`（可取消）、`NativeElementRightClickEvent`（可取消）、`NativeElementHoverEvent`。
-- **原生菜单按钮注入（0.8.5）**：
+- **原生菜单按钮注入（0.9.0）**：
   - 持久注册：`NativeUi.Registration reg = NativeUi.addButton(ScreenIds.MAIN_MENU, "mymod.menu", "My Button", x, y, width, height, () -> { ... });`；该按钮由 ASM 在运行时生成的 `Button` 子类实现，在目标原生界面打开时通过 `NativeUi.enqueue` 注入到顶层原生菜单；`reg.close()` / `NativeUi.removeButton(id)` 取消注册并从当前菜单移除。
   - 手动注入：`NativeMenu menu = NativeUi.topMenu(); menu.addButton("My Button", x, y, width, height, () -> {...});`（主线程调用；或在 `NativeUi.enqueue(...)` 里调用）。
   - 坐标/尺寸使用游戏原生菜单像素空间；默认字体取 `CFG.FONT_BOLD`、高度取 `CFG.BUTTON_HEIGHT`（宽度/高度传 0 或负数时使用默认值）。回调在主线程执行。
 
-### 3.4 快捷键、主菜单按钮与 Mod 设置页（0.8.5）
+### 3.4 快捷键、主菜单按钮与 Mod 设置页（0.9.0）
 
 ```java
 // 全局快捷键（主线程触发；使用 com.badlogic.gdx.Input.Keys 常量）
@@ -312,21 +312,25 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 - `MenuButtons`：`add(id, label, onClick)`、`remove(id)`、`ids()`；返回可关闭订阅。
 - `ModSettings`：`register(modId, title, SettingsPage)`、`unregister(modId)`、`modIds()`、`open()`；页面关闭/替换时调用 `SettingsPage.dispose()`。
 
-### 3.5 游戏内 Mod 管理器（0.8.5）
+### 3.5 游戏内 Mod 管理器（0.9.0）
 
 - 按 **F10**，或点击主菜单左下 `Sheep` 工具栏中的 **Mod Manager** 按钮，或调用 `SheepApi.ui().openModManager()` 打开内置管理面板。
 - 面板显示加载器/API/适配器版本、`sheep-mod` 路径、当前已安装 mod（id、版本、名称、来源包、loaded 状态）以及 `latest.log` 最近日志。
 - 可直接勾选/取消 mod（`sheep.api` 锁定启用）；更改写入 `sheep-mod/config.json` 的 `disabled` 数组并保留 `order` 与其他键，**下次启动生效**。`Ui.closeModManager()` / `Ui.isModManagerOpen()` 可程序化控制。
 - 主菜单 `Sheep` 工具栏始终存在内置 Mod Manager 按钮，并附带已注册的 `Ui.menuButtons()` 与 `Ui.settings()` 入口。
+- 0.9.0 增强：每个 mod 带 **Up/Dn** 按钮调整加载顺序（写入 `config.json.order`）；日志区带筛选框（按文本过滤 `latest.log`）；**Self-Test** 运行内置自测并写 `.sheep/reports/selftest-report.json`；**Reload Data** / **Reload Scripts** 热重载 overlay 与脚本/规则（开发模式 `SHEEP_DEV=1` 还绑定 F11/F12）。
+- `SheepApi` 新增：`runSelfTest()`、`reloadData()`、`reloadScripts()`、`reloadRules()`、`isDevMode()`；`LoaderContext` 新增 `reloadData()` / `isDevMode()`（默认实现，兼容旧加载器）。
 
 ---
 
-### 3.6 脚本 Mod（JavaScript，0.8.5）
+### 3.6 脚本 Mod（JavaScript，0.9.0）
 
 - 在 `mod.json` 中声明 `"scripts": ["main.js"]`，脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们。
 - 脚本内绑定 `Sheep` 门面：`Sheep.on(eventName, fn)`、`onHook`、`onCancellableHook`、`scheduleFrames/Seconds`、`repeatFrames/Seconds`、`config`、`actions()`、`content()`、`ui()`、`playerCivilization()` 等；支持全部类型化事件名与取消 `e.cancel()`。
 - 脚本 `scripts/` 不计入 overlay 目标；脚本加载/监听器异常写入 `[script:<modId>:<file>]` 日志并禁用该脚本，不影响普通 mod。
 - 完整说明、事件名列表与示例见 [SCRIPTING.md](SCRIPTING.md)，源码示例位于仓库 `examples/example-script-mod/`（发布包不包含）。
+- 0.9.0：没有脚本 mod 时不启动 JS 引擎（懒加载）；`"scriptSandbox": true` 启用 Nashorn ClassFilter 白名单沙箱；`SheepApi.reloadScripts()` 热重载脚本（旧监听器被释放）。
+- **声明式 JSON 规则（0.9.0）**：`mod.json` 的 `"rules": ["rules/main.json"]` 由 `RuleEngine` 加载，支持事件名、字段条件（`eq/ne/gt/gte/lt/lte/contains/in/truthy`）、`chance`、`cancel` 以及 `addGold/setRelation/declareWar/toast/log` 等动作；格式见 [RULES.md](RULES.md)，源码示例 `examples/example-rules-mod/`。
 
 ---
 
@@ -355,11 +359,12 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 - `AdapterGeneratorTest` 校验三个构建的 **22 个目标类 / 67 条 Hook** 全部命中。
 - `GameContractTest` 使用 ASM 读取三个构建的 class 文件，校验 API 硬编码的所有类/字段/方法签名存在（含 `ScreenIds` 全字段、内容表类、Diplomacy/Vassal、科技/贷款、战斗/围城/法案/事件决策等）。
 - 以上均为离线静态校验，**未自动启动游戏**；实机交互仍由用户手动验证，完整清单见 [TESTING.md](TESTING.md)。
-- `sheep-installer.jar report`（或 GUI“导出诊断包”）生成包含环境/状态/doctor/overlay/mod 清单/日志尾部/适配器摘要的诊断 zip；`preflight` 做 overlay 干跑与加载顺序冲突检查；`doctor` 也会提示冲突数量。
+- `sheep-installer.jar report`（或 GUI“导出诊断包”）生成包含环境/状态/doctor/overlay/mod 清单/日志尾部/适配器摘要的诊断 zip；0.9.0 起还包含 `workshop.txt`、恢复状态（`recovery.json`/`recovery-needed`）、备份状态与 `reports/selftest-report.json`。`preflight` 做 overlay 干跑、加载顺序冲突与 JSON 覆盖结果语法检查，并输出 OverlayEngine 诊断。
+- 0.9.0 工具链：`new-mod`、`install-mod`、`registry-install`、`import-workshop`、`keygen`、`sign-mod`、`verify-mod`、`portable`、`rollback`。详见证件 `README.md`。
 
 ## 7. 已知限制
 
 - `Actions` 与部分 getter 仍通过反射调用游戏方法；游戏更新导致签名变化时需更新适配器或 API，`GameContractTest` 会提前发现签名漂移。
 - 事件目前覆盖生命周期、时间、经济、外交、建造、招兵、移动、省份归属/控制、科技、贷款、战斗创建/更新/起止、围城状态/进度、法案、事件决策/触发/结果、AI 更新与 6 类 AI 决策步骤、和平条约执行前；战斗兵种内部伤害结算、更多 AI 子决策、事件条件逐项求值等仍可通过 Mixin/后续 Hook 扩展。
-- 原生 UI 按钮/设置页是通过自定义 Scene2D 工具栏与设置中心实现的，不会向游戏原生 `Menu` 注入新按钮；原生元素操作仍建议通过 `NativeUi.enqueue` 在主线程帧边界执行。
-- 热重载、脚本逻辑 mod 仍未实现。
+- 原生 UI 设置页仍是自定义 Scene2D 工具栏/设置中心；原生按钮注入已支持 `Button` 子类（`NativeUi.addButton` / `NativeMenu.addButton`），其他原生控件（复选框/滑块/输入框）仍建议用自定义 Scene2D overlay 或通过 Mixin 扩展。原生元素操作仍建议通过 `NativeUi.enqueue` 在主线程帧边界执行。
+- 热重载为数据/语言 overlay、脚本与声明式规则级别（`reloadData`/`reloadScripts`）；Java 类字节码与 Mixin 不支持运行时热替换，需要重启游戏。

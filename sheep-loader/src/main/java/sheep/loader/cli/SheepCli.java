@@ -200,7 +200,7 @@ public final class SheepCli {
                     if (rel.getNameCount() == 1) {
                         String top = rel.getFileName().toString();
                         if (top.startsWith(".") || "lib".equals(top) || "patches".equals(top)
-                                || "lang".equals(top) || "scripts".equals(top)) {
+                                || "lang".equals(top) || "scripts".equals(top) || "rules".equals(top)) {
                             return java.nio.file.FileVisitResult.SKIP_SUBTREE;
                         }
                     }
@@ -232,7 +232,7 @@ public final class SheepCli {
                 }
                 String n = e.getName();
                 if ("mod.json".equals(n) || n.startsWith("META-INF/") || n.startsWith("lib/")
-                        || n.startsWith("patches/") || n.startsWith("lang/") || n.startsWith("scripts/")
+                        || n.startsWith("patches/") || n.startsWith("lang/") || n.startsWith("scripts/") || n.startsWith("rules/")
                         || n.endsWith(".class") || n.endsWith(".mixins.json")) {
                     continue;
                 }
@@ -390,6 +390,16 @@ public final class SheepCli {
                 if (resolved == null) {
                     out.println("  [problem] unresolved overlay target: " + path);
                     problems++;
+                } else if (path.toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
+                    try {
+                        byte[] bytes = Files.readAllBytes(resolved.path);
+                        if (bytes.length > 0) {
+                            Json.parse(new String(bytes, StandardCharsets.UTF_8));
+                        }
+                    } catch (Throwable t) {
+                        out.println("  [problem] invalid JSON overlay result for " + path + ": " + t.getMessage());
+                        problems++;
+                    }
                 }
                 List<String> contributors = ctx.overlay.describeContributors(path);
                 if (contributors.size() > 1) {

@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {
+      "id": "log-ready",
+      "on": "gameReady",
+      "do": [
+        {"action": "log", "message": "Example rules mod loaded"}
+      ]
+    },
+    {
+      "id": "turn-announce",
+      "on": "turnStart",
+      "when": {"turn": {"gte": 1}},
+      "do": [
+        {"action": "log", "message": "Example rules: turn {event.turn} year {event.year}"}
+      ]
+    }
+  ]
+}

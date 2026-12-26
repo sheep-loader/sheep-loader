@@ -40,6 +40,19 @@ public interface LoaderContext {
 
     LoaderInfo loader();
 
+    /**
+     * Rebuilds the data/resource/language overlay from the current sheep-mod
+     * contents (dev hot reload). Returns true when the runtime supports it.
+     */
+    default boolean reloadData() {
+        return false;
+    }
+
+    /** True when dev mode is enabled ({@code -Dsheep.dev=true} / {@code SHEEP_DEV=1}). */
+    default boolean isDevMode() {
+        return false;
+    }
+
     /** Runs a task on the game main/render thread; runs immediately if already on it. */
     void runOnMainThread(Runnable task);
 

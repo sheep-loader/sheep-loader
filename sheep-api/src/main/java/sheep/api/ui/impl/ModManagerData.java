@@ -144,14 +144,7 @@ public final class ModManagerData {
         if (sheepHome == null || modId == null || modId.trim().isEmpty()) {
             throw new IllegalArgumentException("sheepHome and modId are required");
         }
-        Files.createDirectories(sheepHome);
-        Path file = sheepHome.resolve("config.json");
-        Map<String, Object> root;
-        try {
-            root = Files.isRegularFile(file) ? readRoot(file) : new LinkedHashMap<String, Object>();
-        } catch (Exception e) {
-            throw new IOException("config.json is not valid JSON: " + e.getMessage(), e);
-        }
+        Map<String, Object> root = loadRootForWrite(sheepHome);
         Set<String> disabledSet = new LinkedHashSet<String>();
         Object existing = root.get("disabled");
         if (existing instanceof List) {
@@ -164,11 +157,49 @@ public final class ModManagerData {
         } else {
             disabledSet.remove(modId);
         }
-        List<Object> disabledList = new ArrayList<Object>(disabledSet);
-        root.put("disabled", disabledList);
+        root.put("disabled", new ArrayList<Object>(disabledSet));
         if (!(root.get("order") instanceof List)) {
             root.put("order", new ArrayList<Object>());
         }
+        writeRoot(sheepHome, root);
+    }
+
+    /**
+     * Moves a mod one step up/down in the load order. {@code currentOrder} is
+     * the full displayed order (low -> high); returns the updated order after
+     * writing {@code config.json} while preserving disabled/other keys.
+     */
+    public static List<String> move(Path sheepHome, List<String> currentOrder, String modId, int delta) throws IOException {
+        if (sheepHome == null || modId == null) throw new IllegalArgumentException("sheepHome and modId are required");
+        List<String> order = new ArrayList<String>(currentOrder);
+        int index = order.indexOf(modId);
+        if (index < 0) return order;
+        int target = index + delta;
+        if (target < 0 || target >= order.size()) return order;
+        String other = order.get(target);
+        order.set(target, modId);
+        order.set(index, other);
+        Map<String, Object> root = loadRootForWrite(sheepHome);
+        root.put("order", new ArrayList<Object>(order));
+        if (!(root.get("disabled") instanceof List)) {
+            root.put("disabled", new ArrayList<Object>());
+        }
+        writeRoot(sheepHome, root);
+        return order;
+    }
+
+    private static Map<String, Object> loadRootForWrite(Path sheepHome) throws IOException {
+        Files.createDirectories(sheepHome);
+        Path file = sheepHome.resolve("config.json");
+        try {
+            return Files.isRegularFile(file) ? readRoot(file) : new LinkedHashMap<String, Object>();
+        } catch (Exception e) {
+            throw new IOException("config.json is not valid JSON: " + e.getMessage(), e);
+        }
+    }
+
+    private static void writeRoot(Path sheepHome, Map<String, Object> root) throws IOException {
+        Path file = sheepHome.resolve("config.json");
         Path tmp = file.resolveSibling("config.json.tmp");
         Files.write(tmp, Json.stringify(root, true).getBytes(StandardCharsets.UTF_8));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);

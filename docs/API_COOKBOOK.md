@@ -1,6 +1,6 @@
-# Sheep API Cookbook（0.8.5）
+# Sheep API Cookbook（0.9.0）
 
-以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.8.5"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
+以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.9.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
 ## 1. 按 mod 隔离的配置
 
@@ -205,7 +205,7 @@ String msg = Localization.format("mymod.greet", civ.name());
 String locale = Localization.currentLocale(); // 自动读取游戏当前语言
 ```
 
-## 12. 大型玩法 Hook：AI / 战斗 / 和平条约 / 事件（0.8.5）
+## 12. 大型玩法 Hook：AI / 战斗 / 和平条约 / 事件（0.9.0）
 
 ```java
 // 阻止某文明的 AI 扩军步骤
@@ -240,7 +240,7 @@ SheepApi.events().on(EventOutcomeEvent.class, e -> {
 });
 ```
 
-## 13. 原生菜单按钮注入（0.8.5）
+## 13. 原生菜单按钮注入（0.9.0）
 
 ```java
 // 持久按钮：主菜单每次打开都会注入顶层原生菜单
@@ -269,9 +269,9 @@ NativeUi.enqueue(() -> {
   "schema": 2,
   "id": "example.my_script",
   "version": "1.0.0",
-  "loaderApi": "^0.8.5",
+  "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.8.5" },
+  "dependencies": { "sheep.api": "^0.9.0" },
   "scripts": ["main.js"]
 }
 ```
@@ -288,6 +288,47 @@ Sheep.scheduleSeconds(2, function () { Sheep.ui().toast("2s later"); });
 
 完整事件名、`Sheep` 门面方法与安全说明见 [SCRIPTING.md](SCRIPTING.md)。
 
-## 15. 直接使用 Mixin（可选）
+## 15. 自测、热重载与声明式规则（0.9.0）
+
+```java
+// 运行内置自测（写 sheep-mod/.sheep/reports/selftest-report.json）
+SelfTest.Result result = SheepApi.runSelfTest();
+result.ok();
+result.reportPath();
+
+// 开发模式（-Dsheep.dev=true / SHEEP_DEV=1）下热重载
+SheepApi.reloadData();     // 重建 JSON/语言/文件 overlay
+SheepApi.reloadScripts();  // 释放旧脚本/规则并重新加载
+SheepApi.reloadRules();    // 只重新加载声明式规则
+```
+
+声明式规则（无需 Java/JS，详见 [RULES.md](RULES.md)）：
+
+```json
+{
+  "rules": [
+    {
+      "id": "reward-player",
+      "on": "turnStart",
+      "when": { "turn": { "gte": 10 } },
+      "do": [
+        { "action": "log", "message": "turn {event.turn} year {event.year}" },
+        { "action": "addGold", "civ": "$player", "amount": 50 }
+      ]
+    },
+    {
+      "id": "stop-ai-recruit",
+      "on": "aiDecision",
+      "when": { "civId": 5, "decision": "recruit_army" },
+      "cancel": true,
+      "do": []
+    }
+  ]
+}
+```
+
+脚本沙箱：`mod.json` 添加 `"scriptSandbox": true`，脚本 `Java.type` 只允许 `java.lang` 基础类型与 `java.util` 基础集合，`Sheep` 门面照常可用。
+
+## 16. 直接使用 Mixin（可选）
 
 需要修改 API 未覆盖的字节码时，仍可在同一 mod 中提供 Mixin 配置；`sheep-api` 的事件系统与 Mixin 可共存。参见 `docs/API.md` 1.2。

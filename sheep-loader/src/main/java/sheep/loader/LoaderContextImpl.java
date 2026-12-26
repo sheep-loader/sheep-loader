@@ -111,6 +111,16 @@ final class LoaderContextImpl implements LoaderContext, SheepLogger {
     }
 
     @Override
+    public boolean reloadData() {
+        return runtime.reloadOverlays();
+    }
+
+    @Override
+    public boolean isDevMode() {
+        return runtime.isDevMode();
+    }
+
+    @Override
     public void runOnMainThread(Runnable task) {
         runtime.runOnMainThread(task);
     }
