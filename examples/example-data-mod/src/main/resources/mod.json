@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "sheep.example.data",
   "name": "Sheep Example Data Mod",
-  "version": "0.9.2",
-  "loaderApi": "^0.9.2",
+  "version": "0.9.3",
+  "loaderApi": "^0.9.3",
   "game": ["aoh3-win32-*"]
 }
