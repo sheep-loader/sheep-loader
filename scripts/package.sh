@@ -24,7 +24,7 @@ for lib in "${REQUIRED_LIBS[@]}"; do
 done
 if [ "$missing" = "1" ]; then
   echo "[package] runtime-libs/ is incomplete. runtime-libs jars are not committed to this source repository." >&2
-  echo "[package] See README.md section '获取 runtime-libs/' for the Maven commands to populate:" >&2
+  echo "[package] See docs/BUILDING.md section '获取 runtime-libs/' for the Maven commands to populate:" >&2
   for lib in "${REQUIRED_LIBS[@]}"; do
     [ -f "runtime-libs/${lib}" ] || echo "[package]   missing runtime-libs/${lib}" >&2
   done

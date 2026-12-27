@@ -1,0 +1,24 @@
+# Sheep Loader 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [USAGE.md](USAGE.md) | 发布包结构、安装/启动、命令行、安全模式、更新检查、Mod 开发/分发命令、故障排查 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 加载器与 API 实现范围、平台边界、共享核心、已知限制 |
+| [BUILDING.md](BUILDING.md) | 从源码构建、打包、模块说明、`runtime-libs/` 获取方式、发布包校验 |
+| [API.md](API.md) | `sheep-api` 完整接口参考（事件/访问器/动作/UI/配置/资源） |
+| [API_COOKBOOK.md](API_COOKBOOK.md) | 常见任务代码示例合集 |
+| [MOD_FORMAT.md](MOD_FORMAT.md) | `mod.json` 字段、目录/JAR Mod 结构、依赖与排序、日志关键字 |
+| [PATCH_FORMAT.md](PATCH_FORMAT.md) | 数据/资源整文件覆盖与 JSON 补丁格式 |
+| [LANGUAGE_FORMAT.md](LANGUAGE_FORMAT.md) | 语言 properties 覆盖与合并规则 |
+| [RULES.md](RULES.md) | 声明式 JSON 规则 |
+| [SCRIPTING.md](SCRIPTING.md) | JavaScript（Nashorn）脚本 Mod、沙箱与配额 |
+| [PLATFORMS.md](PLATFORMS.md) | PC / Android 平台能力矩阵 |
+| [TESTING.md](TESTING.md) | 1.0 手动验收清单与历史验证记录 |
+| [CHANGELOG.md](CHANGELOG.md) | 版本更新日志与详细版本记录 |
+| [THIRD_PARTY.md](THIRD_PARTY.md) | 第三方运行库与许可证声明 |
+
+其他入口：
+
+- 离线 API 函数表：`../site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）
+- 贡献与核心改动要求：[../CONTRIBUTING.md](../CONTRIBUTING.md)
+- 许可证：`../LICENSE`、`../LICENSE-CLOSED-SOURCE.md`
