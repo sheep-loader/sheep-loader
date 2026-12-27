@@ -100,7 +100,7 @@ java -jar sheep-cli.jar check-update --game-dir <游戏目录> [--force]    # �
 java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # 为未知/新版游戏自动生成适配器
 ```
 
-更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"0.5.1","url":"...","notes":"..."}`，结果缓存 3 天。
+更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"0.9.3","versionCode":903,"url":"...","notes":"..."}`，结果缓存 3 天。`versionCode` 是独立的单调递增数值代号（当前 `Adapter.VERSION_CODE = 903`，写入 `state.json`，`status`/`version` 可见）；有该字段时直接按数值大小判断更新，没有时回退 SemVer 逐段数字比较（`0.9.114514 < 0.10.1`）。
 
 ### Linux（Wine 运行 Windows 版游戏）
 
