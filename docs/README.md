@@ -20,5 +20,6 @@
 其他入口：
 
 - 离线 API 函数表：`../site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）
-- 贡献与核心改动要求：[../CONTRIBUTING.md](../CONTRIBUTING.md)
+- 贡献与核心改动要求：[CONTRIBUTING.md](https://github.com/sheep-mc/sheep-loader/blob/main/CONTRIBUTING.md)
+- 贡献者许可协议（CLA）：[CLA.md](https://github.com/sheep-mc/sheep-loader/blob/main/CLA.md)
 - 许可证：`../LICENSE`、`../LICENSE-CLOSED-SOURCE.md`

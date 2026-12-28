@@ -7,6 +7,7 @@
 - **Mod 目录**：`sheep-mod/`
 - **支持平台**：Windows；Linux 通过 Wine 运行
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
+- **实机验证**：0.9.3 已由作者本人与多名受邀测试者完成长时间实机运行验证，未发现问题；详细记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 主要特性
 
@@ -115,7 +116,8 @@ Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名以 `
 | [docs/TESTING.md](docs/TESTING.md) | 1.0 验收清单与历史验证记录 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 更新日志与详细版本记录 |
 | [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | 第三方运行库与许可证 |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献与核心改动通知要求 |
+| [CONTRIBUTING.md](https://github.com/sheep-mc/sheep-loader/blob/main/CONTRIBUTING.md) | 贡献与核心改动通知要求 |
+| [CLA.md](https://github.com/sheep-mc/sheep-loader/blob/main/CLA.md) | 贡献者许可协议（贡献可用于双许可/闭源授权） |
 
 源码仓库还包含离线 API 函数表 `site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）。
 
@@ -127,5 +129,7 @@ Copyright (C) 2026 sheep-loader 项目作者（版权持有人）。
 
 1. **GPL-3.0-or-later**：完整条款见 [LICENSE](LICENSE)。
 2. **Sheep Authorized Closed-Source License**：完整条款见 [LICENSE-CLOSED-SOURCE.md](LICENSE-CLOSED-SOURCE.md)；需事前书面授权、保留版权与署名，授权不自动传给下游；未获授权必须按 GPL-3.0-or-later 开源。
+
+贡献者提交的代码、文档、脚本、适配器、示例、测试等贡献适用 [CLA.md](https://github.com/sheep-mc/sheep-loader/blob/main/CLA.md)：贡献者保留其贡献版权，同时授权版权持有人按上述双许可证（含 Sheep Authorized Closed-Source License 闭源授权及再许可）使用、修改和分发；不接受 CLA 的贡献请勿提交。
 
 第三方运行库（SpongePowered Mixin、ASM）与编译期依赖 libGDX 遵循各自许可证，详见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
