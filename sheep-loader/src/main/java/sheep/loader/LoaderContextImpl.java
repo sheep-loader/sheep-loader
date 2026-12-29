@@ -12,12 +12,14 @@ import java.nio.file.Path;
 
 final class LoaderContextImpl implements LoaderContext, SheepLogger {
     private final SheepRuntime runtime;
+    private final ModManifest manifest;
     private final ModInfo modInfo;
     private final LoaderInfo loaderInfo;
     private final Path configDir;
 
     LoaderContextImpl(SheepRuntime runtime, ModManifest manifest, ModInfo modInfo, LoaderInfo loaderInfo) {
         this.runtime = runtime;
+        this.manifest = manifest;
         this.modInfo = modInfo;
         this.loaderInfo = loaderInfo;
         Path dir = runtime.sheepHome().resolve(".sheep").resolve("config").resolve(manifest.id);
@@ -93,6 +95,32 @@ final class LoaderContextImpl implements LoaderContext, SheepLogger {
             return null;
         }
         return Files.readAllBytes(file);
+    }
+
+    @Override
+    public boolean hasEmbeddedCode() {
+        return manifest != null && manifest.embeddedJar != null;
+    }
+
+    @Override
+    public Object runEmbeddedCode(String... args) throws Exception {
+        if (manifest == null || manifest.embeddedJar == null) {
+            throw new IllegalStateException("mod " + modInfo.id() + " did not declare embeddedCode.jar in mod.json");
+        }
+        byte[] bytes = readResource(manifest.embeddedJar);
+        if (bytes == null) {
+            throw new java.io.FileNotFoundException("embedded jar not found: " + manifest.embeddedJar);
+        }
+        String fileName = java.nio.file.Paths.get(manifest.embeddedJar).getFileName().toString();
+        Path cached = runtime.cacheDir().resolve("embedded").resolve(manifest.id).resolve(fileName);
+        runtime.log().info("[mod:" + modInfo.id() + "] running embedded jar " + manifest.embeddedJar);
+        try {
+            return EmbeddedJarRunner.run(bytes, cached, manifest.embeddedEntry, manifest.embeddedMethod,
+                    args == null ? new String[0] : args, ClassLoader.getSystemClassLoader());
+        } catch (Exception e) {
+            runtime.log().error("[mod:" + modInfo.id() + "] embedded jar failed: " + manifest.embeddedJar, e);
+            throw e;
+        }
     }
 
     private static byte[] readAll(java.io.InputStream in) throws IOException {

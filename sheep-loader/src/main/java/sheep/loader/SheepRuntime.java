@@ -688,6 +688,10 @@ public final class SheepRuntime {
         return sheepHome;
     }
 
+    Path cacheDir() {
+        return cacheDir;
+    }
+
     public boolean isDisposed() {
         return disposed.get();
     }
