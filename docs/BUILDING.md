@@ -10,7 +10,7 @@
 ```bash
 cd sheep-loader
 ./mvnw clean test                # 干净构建 + 全部单元测试（不依赖游戏文件）
-bash scripts/package.sh          # mvn package + 组装 dist/sheep-loader-0.9.3 + 发布守卫 + 生成 zip/校验文件
+bash scripts/package.sh          # mvn package + 组装 release/sheep-loader-0.9.3 + 发布守卫 + 生成 zip/校验文件
 ```
 
 ### 离线游戏 fixture 测试（可选）
@@ -72,7 +72,7 @@ done
 
 发布守卫 `scripts/verify-release.py` 会检查所有文件/apk/jar：拒绝游戏目录、`aoc/**`/`com/badlogic/**` 游戏类、图片/音频/字体等游戏资产；只允许白名单内的第三方运行库（`org/spongepowered/**`、`org/objectweb/asm/**`）。
 
-`scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `dist/` 生成：
+`scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `release/` 生成：
 
 - `sheep-loader-0.9.3-windows-linux.zip` + `.sha256`（安装目录包）
 - `sheep-loader-0.9.3-src.zip` + `.sha256`（源码包，包含当前工作区中未被 `.gitignore` 忽略的源码/文档文件）
