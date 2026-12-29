@@ -1,12 +1,23 @@
 # 构建与源码说明（0.9.3）
 
-## 1. 构建与打包
+## 0. 前置条件
+
+- **JDK**：推荐 **JDK 17 LTS**（CI 使用 Temurin 17）；项目字节码目标为 Java 8（`maven.compiler.release=8`），更新的 JDK 通常也可构建。
+- **Maven**：使用仓库自带的 Maven Wrapper（`./mvnw`，Maven 3.9.11），无需系统预装 Maven。
+- **Python 3**：用于发布守卫、发布包 zip/校验文件生成和 API 函数表生成。
+- 不需要预装游戏文件或游戏类即可执行 `./mvnw clean test`。`sheep-api` 与 Mixin 示例通过 Maven Compiler 的 `<proc>none</proc>` 关闭了 Sponge Mixin 注解处理器（该处理器会自动发现并要求目标游戏类，仅用于混淆映射）；运行时 Mixin 不受影响，目标/契约校验由可选的离线 fixture 测试负责。
 
 ```bash
 cd sheep-loader
-mvn test                         # 单元测试
-bash scripts/package.sh          # mvn package + 组装 dist/sheep-loader-0.9.3 + 发布守卫
+./mvnw clean test                # 干净构建 + 全部单元测试（不依赖游戏文件）
+bash scripts/package.sh          # mvn package + 组装 dist/sheep-loader-0.9.3 + 发布守卫 + 生成 zip/校验文件
 ```
+
+### 离线游戏 fixture 测试（可选）
+
+`HookTransformerTest`、`AdapterGeneratorTest` 与 `GameContractTest` 在默认路径存在游戏构建时会自动执行；否则 JUnit 会标记为 skipped。其他环境可用环境变量 `SHEEP_TEST_GAME_FIXTURES` 或系统属性 `-Dsheep.test.game.fixtures=<路径1>:<路径2>`（Windows 用 `;`，也支持逗号分隔）指定合法持有的 `aoh3.exe` / `game.jar`。若显式设置了该变量但没有任何可读文件，测试会失败而不是静默跳过。**不要将游戏文件提交到仓库。**
+
+`./mvnw test` 中的 fixture 测试默认在 CI 中会显示 skipped；CI 仍会执行所有不依赖游戏文件的单元测试。可用 `./mvnw -Dsheep.test.game.fixtures=... test` 在具备合法游戏的私有环境中运行完整离线契约测试。
 
 模块：
 
@@ -45,11 +56,11 @@ runtime-libs/
 ```bash
 cd sheep-loader-repo   # 仓库根目录
 mkdir -p runtime-libs
-mvn -q dependency:get -Dartifact=net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
+./mvnw -q dependency:get -Dartifact=net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
 cp "$HOME/.m2/repository/net/fabricmc/sponge-mixin/0.15.5+mixin.0.8.7/sponge-mixin-0.15.5+mixin.0.8.7.jar" \
    runtime-libs/sponge-mixin-0.15.5.jar
 for a in asm asm-tree asm-commons asm-util asm-analysis; do
-  mvn -q dependency:get -Dartifact=org.ow2.asm:$a:9.6
+  ./mvnw -q dependency:get -Dartifact=org.ow2.asm:$a:9.6
   cp "$HOME/.m2/repository/org/ow2/asm/$a/9.6/$a-9.6.jar" runtime-libs/
 done
 ```
@@ -57,6 +68,22 @@ done
 也可以直接从本机已有的 0.9.3 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 
 
-## 3. 发布包校验
+## 3. 发布包校验与归档
 
 发布守卫 `scripts/verify-release.py` 会检查所有文件/apk/jar：拒绝游戏目录、`aoc/**`/`com/badlogic/**` 游戏类、图片/音频/字体等游戏资产；只允许白名单内的第三方运行库（`org/spongepowered/**`、`org/objectweb/asm/**`）。
+
+`scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `dist/` 生成：
+
+- `sheep-loader-0.9.3-windows-linux.zip` + `.sha256`（安装目录包）
+- `sheep-loader-0.9.3-src.zip` + `.sha256`（源码包，包含当前工作区中未被 `.gitignore` 忽略的源码/文档文件）
+
+## 4. API 函数表与 CI
+
+```bash
+python3 scripts/generate-api-html.py          # 重新生成 site/sheep-api/index.html 与 api-contract.json
+python3 scripts/generate-api-html.py --check  # 只校验已提交站点是否与当前源码一致（CI 会运行）
+```
+
+站点版本号从 `sheep-core/.../Adapter.java` 的 `API_VERSION`（回退 `LOADER_VERSION`/pom）读取，生成内容不包含当前时间或 git 提交号，因此可复现；新增 API/修改平台矩阵后请重新生成并提交站点。
+
+GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test`、站点 `--check` 以及发布包构建验证。`scripts/package.sh` 需要先准备 `runtime-libs/`（见第 2 节），再运行发布守卫和归档。

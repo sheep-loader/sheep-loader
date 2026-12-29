@@ -1,6 +1,9 @@
 package sheep.loader.mod;
 
 import sheep.loader.adapter.Adapter;
+import sheep.loader.crypto.EncryptedArchiveHandler;
+import sheep.loader.crypto.EncryptedArchiveRequest;
+import sheep.loader.crypto.EncryptedModSupport;
 import sheep.loader.log.SheepLog;
 import sheep.loader.util.SemVer;
 
@@ -35,6 +38,12 @@ public final class ModResolver {
     }
 
     public static ModResolution resolve(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log) {
+        return resolve(sheepHome, adapter, config, log, null);
+    }
+
+    /** Resolves mods and decrypts encrypted archives through the supplied decryptor mod handler. */
+    public static ModResolution resolve(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log,
+                                        EncryptedArchiveHandler decryptor) {
         Map<String, ModManifest> candidates = new TreeMap<String, ModManifest>();
         Map<String, String> errors = new LinkedHashMap<String, String>();
         discover(sheepHome, candidates, errors, log);
@@ -60,6 +69,7 @@ public final class ModResolver {
 
         List<ModManifest> ordered = null;
         Map<String, Set<String>> claimedClasses = new HashMap<String, Set<String>>();
+        Map<String, Map<String, byte[]>> decryptedEntries = new LinkedHashMap<String, Map<String, byte[]>>();
         while (true) {
             boolean newlyFailed = false;
 
@@ -87,6 +97,72 @@ public final class ModResolver {
                 }
             }
             if (newlyFailed) {
+                continue;
+            }
+
+            // 1b. Declarative conflicts: disable every declaring mod whose active target matches the range.
+            // Evaluate against a snapshot before applying failures so mutually-declared conflicts disable both sides.
+            Map<String, String> conflictErrors = new LinkedHashMap<String, String>();
+            for (ModManifest m : candidates.values()) {
+                if (failed.contains(m.id)) {
+                    continue;
+                }
+                for (Map.Entry<String, String> conflict : m.conflicts.entrySet()) {
+                    ModManifest target = candidates.get(conflict.getKey());
+                    if (target == null || failed.contains(target.id)) {
+                        continue;
+                    }
+                    if (SemVer.satisfies(target.version, conflict.getValue())) {
+                        conflictErrors.put(m.id, "conflicts with '" + target.id + "' version " + target.version
+                                + " (declared " + conflict.getValue() + ")");
+                        break;
+                    }
+                }
+            }
+            if (!conflictErrors.isEmpty()) {
+                for (Map.Entry<String, String> e : conflictErrors.entrySet()) {
+                    failed.add(e.getKey());
+                    errors.put(e.getKey(), e.getValue());
+                }
+                continue;
+            }
+
+            // 1c. Decrypt encrypted mod archives before ordering/code validation/overlay.
+            Map<String, String> decryptErrors = new LinkedHashMap<String, String>();
+            for (ModManifest m : candidates.values()) {
+                if (failed.contains(m.id) || !m.hasEncryptedArchive() || decryptedEntries.containsKey(m.id)) {
+                    continue;
+                }
+                if (!m.mixins.isEmpty()) {
+                    decryptErrors.put(m.id, "encrypted mods do not support mixins (sheep-crypt-v1)");
+                    continue;
+                }
+                if (decryptor == null) {
+                    decryptErrors.put(m.id, "encrypted archive requires installed decryptor mod 'sheep.crypto'");
+                    continue;
+                }
+                try {
+                    byte[] archiveBytes = EncryptedModSupport.readEntry(m.source, m.archive, m.encryptedArchive.path);
+                    if (archiveBytes == null) {
+                        throw new IOException("encrypted archive not found: " + m.encryptedArchive.path);
+                    }
+                    EncryptedArchiveRequest request = new EncryptedArchiveRequest(
+                            m.id, m.version, m.encryptedArchive.format, m.encryptedArchive.path, archiveBytes,
+                            m.encryptedArchive.keyId, m.encryptedArchive.serverUrl,
+                            m.encryptedArchive.clientToken, m.encryptedArchive.expectedServerToken);
+                    Map<String, byte[]> entries = EncryptedModSupport.normalizeEntries(decryptor.decrypt(request));
+                    decryptedEntries.put(m.id, entries);
+                    log.info("Decrypted encrypted archive for mod " + m.id + " (" + entries.size() + " entries)");
+                } catch (Throwable t) {
+                    String message = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                    decryptErrors.put(m.id, "encrypted archive failed: " + message);
+                }
+            }
+            if (!decryptErrors.isEmpty()) {
+                for (Map.Entry<String, String> e : decryptErrors.entrySet()) {
+                    failed.add(e.getKey());
+                    errors.put(e.getKey(), e.getValue());
+                }
                 continue;
             }
 
@@ -170,7 +246,8 @@ public final class ModResolver {
                 if (!m.hasCode() && !m.hasEmbeddedCode()) {
                     continue;
                 }
-                String codeError = m.hasCode() ? validateCodeMod(m, claimedClasses) : null;
+                String codeError = m.hasCode()
+                        ? validateCodeMod(m, claimedClasses, decryptedEntries.get(m.id)) : null;
                 if (codeError == null) {
                     codeError = validateEmbeddedCode(m, false);
                 }
@@ -195,7 +272,7 @@ public final class ModResolver {
         for (Map.Entry<String, String> e : allErrors.entrySet()) {
             log.error("Mod problem [" + e.getKey() + "]: " + e.getValue());
         }
-        return new ModResolution(ordered, errors, new ArrayList<String>(disabledByConfig));
+        return new ModResolution(ordered, errors, new ArrayList<String>(disabledByConfig), decryptedEntries);
     }
 
     private static void addEdge(Map<String, Set<String>> outgoing, Map<String, Integer> indegree, String from, String to) {
@@ -406,7 +483,12 @@ public final class ModResolver {
     }
 
     private static String validateCodeMod(ModManifest m, Map<String, Set<String>> claimedClasses) {
-        if (m.codeJars.isEmpty()) {
+        return validateCodeMod(m, claimedClasses, null);
+    }
+
+    private static String validateCodeMod(ModManifest m, Map<String, Set<String>> claimedClasses,
+                                          Map<String, byte[]> decryptedEntries) {
+        if (decryptedEntries == null && m.codeJars.isEmpty()) {
             return "code mod has no code jars (expected a jar mod or lib/*.jar for folder mods)";
         }
         Set<String> classes = new LinkedHashSet<String>();
@@ -416,46 +498,76 @@ public final class ModResolver {
         if (m.mainClass != null && (m.mainClass.matches(".*[;\\[\\s].*") || m.mainClass.startsWith(".") || m.mainClass.endsWith("."))) {
             return "invalid entrypoint class name '" + m.mainClass + "'";
         }
-        for (Path jar : m.codeJars) {
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
-                Enumeration<? extends ZipEntry> entries = zip.entries();
-                while (entries.hasMoreElements()) {
-                    ZipEntry entry = entries.nextElement();
-                    if (entry.isDirectory()) {
-                        continue;
-                    }
-                    String name = entry.getName();
-                    entriesSeen.add(name);
-                    if (!name.endsWith(".class")) {
-                        continue;
-                    }
-                    if (name.startsWith("META-INF/") || name.equals("module-info.class") || name.equals("package-info.class")) {
-                        continue;
-                    }
-                    if (name.startsWith("sheep/loader/")) {
-                        return "must not bundle loader classes (" + name + ")";
-                    }
-                    if (name.startsWith("sheep/api/") && !"sheep.api".equals(m.id)) {
-                        return "must not bundle sheep-api classes (" + name + "); depend on mod 'sheep.api' instead";
-                    }
-                    String fqcn = name.substring(0, name.length() - ".class".length()).replace('/', '.');
-                    if (mainPath != null && mainPath.equals(name)) {
-                        mainFound = true;
-                    }
-                    if (!classes.add(fqcn)) {
-                        return "duplicate class inside its own code jars: " + fqcn;
-                    }
-                    Set<String> owners = claimedClasses.get(fqcn);
-                    if (owners != null && !owners.isEmpty()) {
-                        return "duplicate class " + fqcn + " already provided by another mod";
-                    }
+        if (decryptedEntries != null) {
+            for (String name : decryptedEntries.keySet()) {
+                entriesSeen.add(name);
+                if (!name.endsWith(".class")) {
+                    continue;
                 }
-            } catch (IOException e) {
-                return "unable to read code jar " + jar.getFileName() + ": " + e.getMessage();
+                if (name.startsWith("META-INF/") || name.equals("module-info.class") || name.equals("package-info.class")) {
+                    continue;
+                }
+                if (name.startsWith("sheep/loader/")) {
+                    return "must not bundle loader classes (" + name + ")";
+                }
+                if (name.startsWith("sheep/api/") && !"sheep.api".equals(m.id)) {
+                    return "must not bundle sheep-api classes (" + name + "); depend on mod 'sheep.api' instead";
+                }
+                String fqcn = name.substring(0, name.length() - ".class".length()).replace('/', '.');
+                if (mainPath != null && mainPath.equals(name)) {
+                    mainFound = true;
+                }
+                if (!classes.add(fqcn)) {
+                    return "duplicate class inside its own code jars: " + fqcn;
+                }
+                Set<String> owners = claimedClasses.get(fqcn);
+                if (owners != null && !owners.isEmpty()) {
+                    return "duplicate class " + fqcn + " already provided by another mod";
+                }
+            }
+        } else {
+            for (Path jar : m.codeJars) {
+                try (ZipFile zip = new ZipFile(jar.toFile())) {
+                    Enumeration<? extends ZipEntry> entries = zip.entries();
+                    while (entries.hasMoreElements()) {
+                        ZipEntry entry = entries.nextElement();
+                        if (entry.isDirectory()) {
+                            continue;
+                        }
+                        String name = entry.getName();
+                        entriesSeen.add(name);
+                        if (!name.endsWith(".class")) {
+                            continue;
+                        }
+                        if (name.startsWith("META-INF/") || name.equals("module-info.class") || name.equals("package-info.class")) {
+                            continue;
+                        }
+                        if (name.startsWith("sheep/loader/")) {
+                            return "must not bundle loader classes (" + name + ")";
+                        }
+                        if (name.startsWith("sheep/api/") && !"sheep.api".equals(m.id)) {
+                            return "must not bundle sheep-api classes (" + name + "); depend on mod 'sheep.api' instead";
+                        }
+                        String fqcn = name.substring(0, name.length() - ".class".length()).replace('/', '.');
+                        if (mainPath != null && mainPath.equals(name)) {
+                            mainFound = true;
+                        }
+                        if (!classes.add(fqcn)) {
+                            return "duplicate class inside its own code jars: " + fqcn;
+                        }
+                        Set<String> owners = claimedClasses.get(fqcn);
+                        if (owners != null && !owners.isEmpty()) {
+                            return "duplicate class " + fqcn + " already provided by another mod";
+                        }
+                    }
+                } catch (IOException e) {
+                    return "unable to read code jar " + jar.getFileName() + ": " + e.getMessage();
+                }
             }
         }
         if (m.hasEntrypoint() && !mainFound) {
-            return "entrypoint class " + m.mainClass + " was not found in its code jars";
+            return "entrypoint class " + m.mainClass + " was not found in its "
+                    + (decryptedEntries != null ? "decrypted archive" : "code jars");
         }
         for (String cfg : m.mixins) {
             if (!entriesSeen.contains(cfg)) {

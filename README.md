@@ -124,7 +124,7 @@ Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名以 `
 
 ## 许可证
 
-Copyright (C) 2026 sheep-loader 项目作者（版权持有人）。
+Copyright (C) 2026 sheep_mc（GitHub: @sheep-mc；版权持有人）。
 
 本项目采用**双重许可证**，使用者可任选其一，但闭源选项必须事先取得版权持有人书面授权：
 

@@ -6,15 +6,17 @@
 
 ```bash
 cd sheep-loader
-mvn test
+./mvnw -B clean test
 bash scripts/package.sh
 python3 scripts/verify-release.py dist/sheep-loader-<version>
+python3 scripts/generate-api-html.py --check
 ```
 
 通过标准：
-- Maven 全部测试通过（含 `GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`）。
+- Maven 干净构建与全部测试通过（含 `sheep-core` 模块测试、`sheep-api` 的契约/API 测试、`sheep-loader` 的 Hook/Adapter/CLI/embeddedCode 测试、`sheep-installer` 的安装/升级/回滚/卸载与签名/校验/安装 mod 测试；`GameContractTest`、`HookTransformerTest`、`AdapterGeneratorTest` 在提供游戏 fixture 时运行，否则显示 skipped）。
 - `verify-release.py` 输出 `Release verification OK`，且包内**无** `examples/`、无游戏 class/资源。
-- 结果包 zip + `.sha256`、源码 zip + `.sha256` 生成。
+- `scripts/package.sh` 生成 `dist/sheep-loader-<version>-windows-linux.zip` + `.sha256` 以及 `dist/sheep-loader-<version>-src.zip` + `.sha256`（无需系统 `zip` 命令）。
+- `python3 scripts/generate-api-html.py --check` 输出 `[site-check] OK`。
 
 ## 1. 环境矩阵
 

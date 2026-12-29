@@ -9,6 +9,7 @@ dist/
 runtime-libs/
 
 # Logs and IDE / local state
+__pycache__/
 *.log
 .idea/
 *.iml

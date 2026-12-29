@@ -7,6 +7,10 @@ NAME="sheep-loader-${VERSION}"
 DIST="${ROOT}/dist/${NAME}"
 
 cd "${ROOT}"
+MVN="./mvnw"
+if [ ! -x "${MVN}" ]; then
+  MVN="mvn"
+fi
 
 REQUIRED_LIBS=(
   sponge-mixin-0.15.5.jar
@@ -31,7 +35,7 @@ if [ "$missing" = "1" ]; then
   exit 2
 fi
 
-mvn -q package
+"${MVN}" -q -B package
 
 rm -rf "${DIST}"
 mkdir -p "${DIST}/payload/loader" "${DIST}/payload/api" "${DIST}/payload/adapters" "${DIST}/payload/lib" "${DIST}/docs"
@@ -51,3 +55,9 @@ find "${DIST}" -name '*.tmp' -delete
 
 python3 scripts/verify-release.py "${DIST}"
 echo "[package] ${DIST}"
+
+python3 scripts/make_release_archive.py \
+  --dist dist \
+  --folder "${NAME}" \
+  --binary "sheep-loader-${VERSION}-windows-linux.zip" \
+  --source "sheep-loader-${VERSION}-src.zip"

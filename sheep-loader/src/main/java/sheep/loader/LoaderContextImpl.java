@@ -9,6 +9,7 @@ import sheep.loader.mod.ModManifest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 final class LoaderContextImpl implements LoaderContext, SheepLogger {
     private final SheepRuntime runtime;
@@ -16,12 +17,19 @@ final class LoaderContextImpl implements LoaderContext, SheepLogger {
     private final ModInfo modInfo;
     private final LoaderInfo loaderInfo;
     private final Path configDir;
+    private final Map<String, byte[]> decryptedEntries;
 
     LoaderContextImpl(SheepRuntime runtime, ModManifest manifest, ModInfo modInfo, LoaderInfo loaderInfo) {
+        this(runtime, manifest, modInfo, loaderInfo, null);
+    }
+
+    LoaderContextImpl(SheepRuntime runtime, ModManifest manifest, ModInfo modInfo, LoaderInfo loaderInfo,
+                      Map<String, byte[]> decryptedEntries) {
         this.runtime = runtime;
         this.manifest = manifest;
         this.modInfo = modInfo;
         this.loaderInfo = loaderInfo;
+        this.decryptedEntries = decryptedEntries;
         Path dir = runtime.sheepHome().resolve(".sheep").resolve("config").resolve(manifest.id);
         try {
             Files.createDirectories(dir);
@@ -66,6 +74,12 @@ final class LoaderContextImpl implements LoaderContext, SheepLogger {
         for (String part : normalized.split("/")) {
             if ("..".equals(part) || ".".equals(part) || part.isEmpty()) {
                 throw new IllegalArgumentException("invalid resource path: " + relativePath);
+            }
+        }
+        if (decryptedEntries != null) {
+            byte[] decrypted = decryptedEntries.get(normalized);
+            if (decrypted != null) {
+                return decrypted.clone();
             }
         }
         Path source = modInfo.source();

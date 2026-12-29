@@ -6,6 +6,8 @@ import sheep.loader.adapter.AdapterGenerator;
 import sheep.loader.api.LoaderInfo;
 import sheep.loader.api.ModInfo;
 import sheep.loader.asm.SheepTransformer;
+import sheep.loader.crypto.EncryptedArchiveHandler;
+import sheep.loader.crypto.EncryptedModSupport;
 import sheep.loader.fs.OverlayEngine;
 import sheep.loader.fs.SheepFiles;
 import sheep.loader.json.Json;
@@ -220,7 +222,11 @@ public final class SheepRuntime {
             if (!forcedDisabled.isEmpty()) {
                 log.warn("Forced disabled mods (SHEEP_DISABLE_MODS / -Dsheep.disableMods): " + forcedDisabled);
             }
-            resolution = ModResolver.resolve(sheepHome, adapter, effectiveConfig, log);
+            EncryptedArchiveHandler decryptor = null;
+            if (EncryptedModSupport.findDecryptorSource(sheepHome) != null) {
+                decryptor = DecryptorSupport.load(sheepHome, log);
+            }
+            resolution = ModResolver.resolve(sheepHome, adapter, effectiveConfig, log, decryptor);
         }
         loaderInfo = new LoaderInfoImpl(gameRoot, sheepHome, adapter);
         beginRunRecord();
@@ -349,6 +355,9 @@ public final class SheepRuntime {
 
     private void appendModJars(Instrumentation inst) throws IOException {
         for (ModManifest m : resolution.ordered) {
+            if (resolution.entriesFor(m.id) != null) {
+                continue;
+            }
             for (Path jar : m.classpathJars()) {
                 JarFile jarFile = new JarFile(jar.toFile());
                 inst.appendToSystemClassLoaderSearch(jarFile);
@@ -393,13 +402,17 @@ public final class SheepRuntime {
             ModInfo info = new ModInfo(m.id, m.name, m.version, m.source, m.archive, m.rainfall);
             activeInfos.put(m.id, info);
             activeMods.add(m);
-            LoaderContextImpl ctx = new LoaderContextImpl(this, m, info, loaderInfo);
+            Map<String, byte[]> decrypted = resolution.entriesFor(m.id);
+            LoaderContextImpl ctx = new LoaderContextImpl(this, m, info, loaderInfo, decrypted);
             contexts.put(m.id, ctx);
             if (!m.hasEntrypoint()) {
                 continue;
             }
             try {
-                Class<?> cls = Class.forName(m.mainClass, true, ClassLoader.getSystemClassLoader());
+                ClassLoader modLoader = decrypted == null
+                        ? ClassLoader.getSystemClassLoader()
+                        : new EncryptedJarClassLoader(m.id, decrypted, ClassLoader.getSystemClassLoader());
+                Class<?> cls = Class.forName(m.mainClass, true, modLoader);
                 if (!sheep.loader.api.ModInitializer.class.isAssignableFrom(cls)) {
                     throw new IllegalStateException("entrypoint " + m.mainClass + " does not implement sheep.loader.api.ModInitializer");
                 }
@@ -419,7 +432,12 @@ public final class SheepRuntime {
         List<OverlayEngine.Source> sources = new ArrayList<OverlayEngine.Source>();
         int order = 0;
         for (ModManifest m : activeMods) {
-            sources.add(new OverlayEngine.Source(m.id, order++, m.source, m.archive));
+            Map<String, byte[]> decrypted = resolution.entriesFor(m.id);
+            if (decrypted != null) {
+                sources.add(new OverlayEngine.Source(m.id, order++, decrypted));
+            } else {
+                sources.add(new OverlayEngine.Source(m.id, order++, m.source, m.archive));
+            }
         }
         overlay = new OverlayEngine(gameRoot, cacheDir, sources, log);
     }
