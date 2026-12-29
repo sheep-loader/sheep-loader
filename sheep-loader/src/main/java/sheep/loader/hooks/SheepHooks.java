@@ -3,6 +3,8 @@ package sheep.loader.hooks;
 import com.badlogic.gdx.files.FileHandle;
 import sheep.loader.SheepRuntime;
 import sheep.loader.api.GameHooks;
+import sheep.loader.fs.OverlayEngine;
+import sheep.loader.fs.OverlayFileHandle;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -740,8 +742,8 @@ public final class SheepHooks {
             return null;
         }
         try {
-            Path resolved = rt.overlay().resolveForLoad(path);
-            return resolved == null ? null : new FileHandle(resolved.toFile());
+            OverlayEngine.ResolvedFile resolved = rt.overlay().resolveEntry(path);
+            return OverlayFileHandle.wrap(resolved, path);
         } catch (Throwable t) {
             rt.log().error("Overlay resolution failed for '" + path + "'", t);
             return null;
