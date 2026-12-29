@@ -121,6 +121,7 @@ Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`p
   "encryptedArchive": {
     "archive": "sheep.cipher/payload.zip",
     "format": "sheep-crypt-v1",
+    "keyMode": "server",
     "keyId": "<随机 keyId>",
     "serverUrl": "https://keys.example.com",
     "clientToken": "<客户端验证 token>",
@@ -129,6 +130,7 @@ Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`p
 }
 ```
 
+- `keyMode` 可选 `"offline"`（解密 Mod 内置离线私钥解包 `wrappedKey`，不联网）或 `"server"`（从 `serverUrl` 获取密钥，制作组自愿启用）；离线模式使用 `wrappedKey` / `ephemeralPublicKey` / `keySalt` 字段，两种模式底层共用同一套 `ArchiveCrypto` 逐文件解密核心。
 - 归档是 **ZIP STORE 纯归档**（不使用 ZIP 自带加密）；每个文件独立 AES-256-GCM 加密，ZIP 条目名为不透明 id，真实路径仅存于加密清单中。
 - 加载器解析阶段会先加载已安装的 `sheep.crypto` 解密 Mod，请求密钥服务器验证 token、解包每归档随机 DEK、逐文件解密；随后把解密条目用于：
   - 代码入口/类校验：PC 用内存 ClassLoader 加载原 `ModInitializer`；Android 用 `InMemoryDexClassLoader` 加载解密后的 `classes*.dex`；
