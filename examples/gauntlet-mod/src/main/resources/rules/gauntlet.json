@@ -1,0 +1,26 @@
+{
+  "rules": [
+    {
+      "id": "gauntlet-loader-ready",
+      "on": "loaderReady",
+      "do": [
+        {"action": "log", "message": "[GAUNTLET][PASS] rules.loaderReady action=log"}
+      ]
+    },
+    {
+      "id": "gauntlet-game-ready-multi",
+      "on": "gameReady",
+      "do": [
+        {"action": "log", "message": "[GAUNTLET][PASS] rules.gameReady action1=log"},
+        {"action": "log", "message": "[GAUNTLET][PASS] rules.gameReady action2=log"}
+      ]
+    },
+    {
+      "id": "gauntlet-never-cancel",
+      "on": "warDeclare",
+      "when": {"attackerCivId": -2147483648},
+      "cancel": true,
+      "do": []
+    }
+  ]
+}

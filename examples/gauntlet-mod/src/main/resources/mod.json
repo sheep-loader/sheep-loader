@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "id": "sheep.gauntlet",
+  "name": "Sheep Gauntlet 雷区测试 Mod",
+  "version": "0.1.0",
+  "author": "sheep-loader test suite",
+  "loaderApi": ">=0.9.0, <2.0.0",
+  "game": ["aoh3-win32-*", "aoh3-android-*"],
+  "dependencies": {
+    "sheep.api": ">=0.9.0, <2.0.0"
+  },
+  "entrypoints": {
+    "main": "sheep.gauntlet.GauntletMod"
+  },
+  "scripts": ["scripts/gauntlet.js"],
+  "scriptSandbox": true,
+  "rules": ["rules/gauntlet.json"]
+}

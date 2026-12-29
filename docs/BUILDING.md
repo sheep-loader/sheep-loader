@@ -29,6 +29,9 @@ bash scripts/package.sh          # mvn package + 组装 release/sheep-loader-0.9
 | `examples/example-code-mod` | 依赖 sheep-api 的 API 示例（仅源码仓库，不随发布包分发） |
 | `examples/example-mixin-mod` | 纯 Mixin 示例（仅源码仓库，不随发布包分发） |
 | `examples/example-data-mod` | 数据补丁示例（仅源码仓库，不随发布包分发） |
+| `examples/gauntlet-mod` | `sheep.gauntlet` 雷区测试 Mod（PC/Android 共享探针 + 规则/脚本/数据；仅源码仓库） |
+| `examples/gauntlet-mixin-mod` | `sheep.gauntlet.mixin` PC 专属 Mixin 注解/注入点探针（仅源码仓库） |
+| `examples/gauntlet-android-mod` | `sheep.gauntlet.android` Android DEX 探针（需 `sheep-loader-android` 的 `pack-mod`；仅源码仓库） |
 | `runtime-libs/` | 打包进 `payload/lib/` 的 Mixin/ASM 运行库 |
 | `adapters/` | 版本适配器 JSON |
 

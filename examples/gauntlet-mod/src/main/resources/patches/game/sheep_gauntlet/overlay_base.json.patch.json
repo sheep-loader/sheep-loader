@@ -1,0 +1,7 @@
+{
+  "ops": [
+    {"op": "set", "path": "$.name", "value": "gauntlet-patched"},
+    {"op": "append", "path": "$.items", "value": 3},
+    {"op": "remove", "path": "$.keep"}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "id": "sheep.gauntlet.android",
+  "name": "Sheep Gauntlet Android DEX 探针",
+  "version": "0.1.0",
+  "author": "sheep-loader test suite",
+  "loaderApi": ">=0.9.0, <2.0.0",
+  "game": ["aoh3-android-*"],
+  "dependencies": {
+    "sheep.api": ">=0.9.0, <2.0.0"
+  },
+  "entrypoints": {
+    "main": "sheep.gauntlet.android.GauntletAndroidMod"
+  },
+  "scripts": ["scripts/unsupported_probe.js"],
+  "rules": ["rules/android_gauntlet.json"]
+}

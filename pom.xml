@@ -29,6 +29,9 @@
     <module>examples/example-code-mod</module>
     <module>examples/example-data-mod</module>
     <module>examples/example-mixin-mod</module>
+    <module>examples/gauntlet-mod</module>
+    <module>examples/gauntlet-mixin-mod</module>
+    <module>examples/gauntlet-android-mod</module>
   </modules>
 
   <properties>

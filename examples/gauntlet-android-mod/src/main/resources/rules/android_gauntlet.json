@@ -1,0 +1,18 @@
+{
+  "rules": [
+    {
+      "id": "android-loader-ready",
+      "on": "loaderReady",
+      "do": [
+        {"action": "log", "message": "[GAUNTLET][PASS] android.rules.loaderReady action=log"}
+      ]
+    },
+    {
+      "id": "android-game-ready",
+      "on": "gameReady",
+      "do": [
+        {"action": "log", "message": "[GAUNTLET][PASS] android.rules.gameReady action=log"}
+      ]
+    }
+  ]
+}

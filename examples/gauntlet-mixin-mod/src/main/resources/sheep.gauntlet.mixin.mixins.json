@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "sheep.gauntlet.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "GauntletLifecycleMixin",
+    "GauntletCalendarMixin",
+    "GauntletMenuMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

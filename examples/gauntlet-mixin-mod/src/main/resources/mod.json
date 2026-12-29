@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "id": "sheep.gauntlet.mixin",
+  "name": "Sheep Gauntlet Mixin 探针（PC 专属）",
+  "version": "0.1.0",
+  "author": "sheep-loader test suite",
+  "loaderApi": ">=0.9.0, <2.0.0",
+  "game": ["aoh3-win32-*"],
+  "entrypoints": {
+    "main": "sheep.gauntlet.mixin.GauntletMixinMod"
+  },
+  "mixins": ["sheep.gauntlet.mixin.mixins.json"]
+}
