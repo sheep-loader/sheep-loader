@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to publish (e.g. v0.9.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Test, package and publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Resolve version and verify tag
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="$(python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("pom.xml").getroot()
+          print(root.find("{*}version").text.strip())
+          PY
+          )"
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match pom version v$VERSION"
+            exit 1
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Clean test and site check
+        run: |
+          ./mvnw -B clean test
+          python3 scripts/generate-api-html.py --check
+
+      - name: Build release archives
+        run: |
+          mkdir -p runtime-libs
+          ./mvnw -q -B dependency:get -Dartifact=net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
+          cp "$HOME/.m2/repository/net/fabricmc/sponge-mixin/0.15.5+mixin.0.8.7/sponge-mixin-0.15.5+mixin.0.8.7.jar" \
+             runtime-libs/sponge-mixin-0.15.5.jar
+          for a in asm asm-tree asm-commons asm-util asm-analysis; do
+            ./mvnw -q -B dependency:get -Dartifact=org.ow2.asm:$a:9.6
+            cp "$HOME/.m2/repository/org/ow2/asm/$a/9.6/$a-9.6.jar" runtime-libs/
+          done
+          bash scripts/package.sh
+          (cd release && sha256sum -c *.sha256)
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=("release/sheep-loader-${VERSION}-windows-linux.zip"
+                  "release/sheep-loader-${VERSION}-windows-linux.zip.sha256"
+                  "release/sheep-loader-${VERSION}-src.zip"
+                  "release/sheep-loader-${VERSION}-src.zip.sha256")
+          for asset in "${assets[@]}"; do
+            test -f "$asset" || { echo "::error::Missing asset $asset"; exit 1; }
+          done
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "v${VERSION} — Sheep Mod Loader ${VERSION}" \
+              --generate-notes
+          fi

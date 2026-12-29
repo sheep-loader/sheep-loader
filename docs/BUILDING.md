@@ -87,3 +87,13 @@ python3 scripts/generate-api-html.py --check  # 只校验已提交站点是否�
 站点版本号从 `sheep-core/.../Adapter.java` 的 `API_VERSION`（回退 `LOADER_VERSION`/pom）读取，生成内容不包含当前时间或 git 提交号，因此可复现；新增 API/修改平台矩阵后请重新生成并提交站点。
 
 GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test`、站点 `--check` 以及发布包构建验证。`scripts/package.sh` 需要先准备 `runtime-libs/`（见第 2 节），再运行发布守卫和归档。
+
+## 5. 发布流程（GitHub Releases）
+
+`release/` 是本地打包输出目录，已被 `.gitignore` 忽略，不提交到 git。正式发布由 `.github/workflows/release.yml` 负责：
+
+1. 更新 `pom.xml` 版本并提交；
+2. 创建并推送匹配的标签（如 `v0.9.3`），或手动触发 `Release` 工作流并填写已有 tag；
+3. 工作流会校验 tag 与 Maven 版本一致、运行测试与站点检查、准备 `runtime-libs/`、执行 `scripts/package.sh`、校验 `.sha256`，最后创建/更新 GitHub Release 并上传 `sheep-loader-<version>-windows-linux.zip`（含 `.sha256`）与源码 zip（含 `.sha256`）。
+
+不再手工把归档上传到仓库或把 `dist/`/`release/` 提交进 git。

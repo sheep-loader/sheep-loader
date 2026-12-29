@@ -1,9 +1,14 @@
 # Sheep Mod Loader
 
+[![CI](https://github.com/sheep-loader/sheep-loader/actions/workflows/ci.yml/badge.svg)](https://github.com/sheep-loader/sheep-loader/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader)](https://github.com/sheep-loader/sheep-loader/releases/latest)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
+
 《文明时代 3 / Age of History 3》PC 端 Mod 加载器（当前版本 **0.9.3**）。
 
 支持 Mixin/ASM 字节码、数据/资源/语言覆盖、声明式规则、JavaScript 脚本、代码 Mod 与 Scene2D 自定义 UI；安装后只新增 `sheep-mod/`，不改原版游戏文件。加载器通过 `sheep-mod/.sheep/bin/` 下的脚本启动，原版 Steam 启动入口保持原样。
 
+- **下载**：[GitHub Releases](https://github.com/sheep-loader/sheep-loader/releases/latest) 提供安装包、源码包及对应 `.sha256` 校验文件；本地 `release/` 仅用于开发打包，不提交到 git。
 - **Mod 目录**：`sheep-mod/`
 - **支持平台**：Windows；Linux 通过 Wine 运行
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
@@ -31,6 +36,8 @@
 安装器会自动识别 `game.jar`（优先）或 `aoh3.exe`；其他版本会尝试自动生成适配器，必需 Hook 缺失则拒绝安装。精确 SHA-256 与完整说明见 [docs/USAGE.md](docs/USAGE.md)。
 
 ## 快速开始
+
+从 [Releases](https://github.com/sheep-loader/sheep-loader/releases/latest) 下载最新 `sheep-loader-<version>-windows-linux.zip` 与 `.sha256`，校验后再按对应平台安装。发布由 `.github/workflows/release.yml` 在 `v*` tag 或手动触发时自动构建、测试并上传。
 
 ### Windows
 
@@ -117,8 +124,9 @@ Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名以 `
 | [docs/TESTING.md](docs/TESTING.md) | 1.0 验收清单与历史验证记录 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 更新日志与详细版本记录 |
 | [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | 第三方运行库与许可证 |
-| [CONTRIBUTING.md](https://github.com/sheep-mc/sheep-loader/blob/main/CONTRIBUTING.md) | 贡献与核心改动通知要求 |
-| [CLA.md](https://github.com/sheep-mc/sheep-loader/blob/main/CLA.md) | 贡献者许可协议（贡献可用于双许可/闭源授权） |
+| [CONTRIBUTING.md](https://github.com/sheep-loader/sheep-loader/blob/main/CONTRIBUTING.md) | 贡献与核心改动通知要求 |
+| [CLA.md](https://github.com/sheep-loader/sheep-loader/blob/main/CLA.md) | 贡献者许可协议（贡献可用于双许可/闭源授权） |
+| [SECURITY.md](https://github.com/sheep-loader/sheep-loader/blob/main/SECURITY.md) / [SUPPORT.md](https://github.com/sheep-loader/sheep-loader/blob/main/SUPPORT.md) / [CODE_OF_CONDUCT.md](https://github.com/sheep-loader/sheep-loader/blob/main/CODE_OF_CONDUCT.md) | 安全漏洞报告 / 支持渠道 / 行为准则 |
 
 源码仓库还包含离线 API 函数表 `site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）。
 
@@ -131,6 +139,6 @@ Copyright (C) 2026 sheep_mc（GitHub: @sheep-mc；版权持有人）。
 1. **GPL-3.0-or-later**：完整条款见 [LICENSE](LICENSE)。
 2. **Sheep Authorized Closed-Source License**：完整条款见 [LICENSE-CLOSED-SOURCE.md](LICENSE-CLOSED-SOURCE.md)；需事前书面授权、保留版权与署名，授权不自动传给下游；未获授权必须按 GPL-3.0-or-later 开源。
 
-贡献者提交的代码、文档、脚本、适配器、示例、测试等贡献适用 [CLA.md](https://github.com/sheep-mc/sheep-loader/blob/main/CLA.md)：贡献者保留其贡献版权，同时授权版权持有人按上述双许可证（含 Sheep Authorized Closed-Source License 闭源授权及再许可）使用、修改和分发；不接受 CLA 的贡献请勿提交。
+贡献者提交的代码、文档、脚本、适配器、示例、测试等贡献适用 [CLA.md](https://github.com/sheep-loader/sheep-loader/blob/main/CLA.md)：贡献者保留其贡献版权，同时授权版权持有人按上述双许可证（含 Sheep Authorized Closed-Source License 闭源授权及再许可）使用、修改和分发；不接受 CLA 的贡献请勿提交。
 
 第三方运行库（SpongePowered Mixin、ASM）与编译期依赖 libGDX 遵循各自许可证，详见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
