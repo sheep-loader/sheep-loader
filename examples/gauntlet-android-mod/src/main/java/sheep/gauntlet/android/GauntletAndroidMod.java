@@ -90,7 +90,7 @@ public final class GauntletAndroidMod implements ModInitializer {
                             boolean ok = adapterId.toLowerCase(java.util.Locale.ROOT).startsWith("aoh3-android");
                             return new String[]{ok ? "PASS" : "WARN", ok ? "yes" : "na",
                                     "adapter=" + adapterId + " gameVersion=" + gameVersion,
-                                    ok ? "" : "module is Android-only (game: aoh3-android-*)"};
+                                    ok ? "" : "module is Android-only (environment: android)"};
                         }
                     });
 
@@ -120,14 +120,14 @@ public final class GauntletAndroidMod implements ModInitializer {
                     });
 
             runCase("android.resource.leading_slash", "android", "Android leading slash resource path",
-                    "yes", "API.md says absolute paths are rejected; accepting a leading slash is a bug probe", new Body() {
+                    "yes", "API.md says absolute paths are rejected; leading slash must throw", new Body() {
                         @Override public String[] run() throws Exception {
                             try {
                                 byte[] bytes = context.readResource("/probe.txt");
                                 if (bytes != null) {
                                     return new String[]{"FAIL", "yes",
                                             "leading slash accepted and returned " + bytes.length + " bytes",
-                                            "MobileLoaderContext.readResource strips leading '/' before validation"};
+                                            "MobileLoaderContext.readResource must reject leading '/'"};
                                 }
                                 return new String[]{"PASS", "yes", "returned null", ""};
                             } catch (IllegalArgumentException expected) {

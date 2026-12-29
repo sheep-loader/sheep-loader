@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.5 — Fabric 风格 schemaVersion 3 与 Gauntlet 修复
+- **Mod 格式升级（硬切 `schemaVersion: 3`）**：`mod.json` 采用 Fabric 风格顶层字段：`schemaVersion`、`id`、`version`、`name`、`description`、`authors`、`contributors`、`contact`、`license`、`icon`、`environment`、`entrypoints`、`mixins`、`depends`、`recommends`、`suggests`、`breaks`、`conflicts`、`provides`、`jars`、`custom`。旧 `schema: 2`（含 `loaderApi`/`game`/`dependencies` 顶层字段）不再兼容，解析器返回明确的 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3` 迁移错误；未知顶层字段记录 warning 忽略。Mod id 仍允许点号（兼容 `sheep.api`/`sheep.crypto` 等），保留 `sheeploader` 为加载器虚拟 Mod id。
+- **移除游戏构建版本限制**：删除 `game`/`gameVersions`/`gameMatches` 筛选；平台筛选改用 `environment: "*" | "pc" | "android"`，适配器只用于 Hook 选择/字节码适配。`entrypoints` 支持字符串或 `{value, adapter}` 对象数组（当前仅 `default` 适配器），运行时按 `main` 再按当前平台键（`pc`/`android`）依次执行全部入口类。`mixins` 支持字符串/数组/`{config, environment}` 对象；PC 只注册 `pc`/`*` 配置，Android 遇到生效 Mixin 配置继续按原规则拒绝。
+- **sheep 专属字段统一迁移到 `custom.sheep`**：`loadAfter`、`priority`、`rules`、`scripts`、`scriptSandbox`、`embeddedCode`、`encryptedArchive`、`rainfall`；`RuleEngine`、`ScriptRuntime`、`SheepRuntime`、`ModResolver`、诊断与 CLI 均改读新路径。
+- **依赖 / 别名 / 冲突语义**：`depends` 值支持字符串或字符串数组（数组 OR；字符串内空格/逗号 AND，`||` OR）；`depends` 必需，`recommends`/`suggests` 仅排序与日志、不禁用；`breaks`/`conflicts` 命中启用目标时禁用声明方并传播依赖失败；`provides` 支持别名解析；虚拟 Mod `sheeploader` 映射 `Adapter.API_VERSION`；Android 内置 `sheep.api` 自动满足内置 API 依赖；非法 SemVer 范围归属到具体 Mod/依赖并只禁用该 Mod。新增 Fabric 风格 `VersionRequirement` 解析器。
+- **嵌套 JAR（`jars`）**：PC 目录 Mod 使用相对路径加载；PC JAR Mod 提取嵌套 JAR 到 `sheep-mod/.sheep/cache/nested/<modId>/` 并加入系统类加载器；嵌套类参与入口/Mixin/重复类/禁止打包核心类校验；Android 明确拒绝嵌套 JAR 并提示使用 `pack-mod` 合并；归档 Mod 不支持嵌套 JAR；`check-mod` 同步校验嵌套 JAR。
+- **Gauntlet 暴露缺陷修复**：
+  1. `SheepRuntime.initMods()` 先注册全部启用 Mod/上下文再执行 `onLoad`，`sheep.api` 首次初始化即可发现全部 Mod 的 `custom.sheep.rules` / `custom.sheep.scripts`；单入口异常改为记录错误并隔离该 Mod 及依赖者，多入口点全部执行。
+  2. 非法 SemVer 范围只禁用对应 Mod/依赖并记录错误，不再拖垮解析。
+  3. `SheepApi.config(modId, fileName)` 与 `ModConfig.load(configDir, fileName)` 拒绝 `../`、绝对路径、路径分隔符等路径穿越。
+  4. PC `LoaderContextImpl.readResource` / `ResourceManager` 与 Android `MobileLoaderContext.readResource` 拒绝前导 `/` 绝对路径。
+  5. 脚本监听器抛异常后 `ScriptFacade` 关闭监听/任务并移出 `ScriptRuntime` loaded/active（`disabled after listener error`），诊断保留运行错误计数；`dispose` 幂等且热重载后诊断状态正确重置。
+- **工具与示例**：`new-mod` 生成 `schemaVersion: 3` 清单；`DiagnosticReport`/`SheepCli` 输出新字段；全部内置示例与 `examples/gauntlet-*` 清单、测试迁移到新格式并更新已修复探针的 PASS 断言；`sheep-crypto` 工具读取/写入 `custom.sheep.encryptedArchive` 与 `depends`，输入清单要求 `schemaVersion: 3`，crypto-mod 清单迁移到新格式。
+- **版本同步**：版本号同步到 **0.9.5**（`pom.xml`、加载器/API/安装器常量、`Adapter.VERSION_CODE = 905`、适配器 `loaderApi`、示例、文档、打包脚本与函数表站点）；冻结的 `sheep.loader.api.*`/`sheep.api.*` Java API 签名保持不变。
+
 ## 0.9.4 — 工程化与加密 Mod 支持
 - **版本同步**：版本号同步到 **0.9.4**（`pom.xml`、加载器/API/安装器常量、`Adapter.VERSION_CODE = 904`、适配器 `loaderApi`、示例、当前版本文档、打包脚本与函数表站点）；新增 `examples/gauntlet-*` 雷区测试 Mod，覆盖边界/负向/重载与平台差异探针。
 - **加密 Mod（`sheep-crypt-v1`）**：新增 `encryptedArchive` 外层声明与加载器解析前解密流程；配套独立工程 `sheep-crypto`（`sheep-crypto-core.jar/.dex`、`sheep-crypto-pc.jar`、`sheep-crypto-android.jar`、`sheep-encrypt.jar`、`sheep-crypto-server.jar`）。归档使用 ZIP STORE 纯归档并对每个文件独立 AES-256-GCM 加密，真实路径隐藏在加密清单中；`game/` 资源、`patches/`、`lang/` 和 `ctx.readResource` 均通过解密条目加载，PC 使用内存 ClassLoader，Android 使用 `InMemoryDexClassLoader`。新增 `ModResolution.decryptedEntries`、`OverlayEngine` 虚拟条目源、`LoaderContextImpl` 解密资源读取，以及解密/overlay/错误路径测试。密钥通过服务端 token 校验 + ECDH/HKDF 包装随机 DEK 下发，支持 `serverUrl`/`clientToken`/`expectedServerToken`；第一版不支持加密 Mixin/embeddedCode/android-permissions。

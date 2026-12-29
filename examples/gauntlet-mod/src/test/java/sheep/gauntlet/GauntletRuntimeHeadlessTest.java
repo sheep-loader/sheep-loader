@@ -65,7 +65,7 @@ class GauntletRuntimeHeadlessTest {
                 "run tests from module directory; source=" + source);
         TestSupport.CaptureLogger apiLog = new TestSupport.CaptureLogger(false);
         TestSupport.CaptureLogger modLog = new TestSupport.CaptureLogger(true);
-        ModInfo apiMod = new ModInfo("sheep.api", "Sheep API", "0.9.3", tmp.resolve("sheep-api-source"), false);
+        ModInfo apiMod = new ModInfo("sheep.api", "Sheep API", "0.9.5", tmp.resolve("sheep-api-source"), false);
         ModInfo gauntlet = TestSupport.gauntletMod(source);
         LoaderContext apiCtx = TestSupport.context(apiMod, Arrays.asList(apiMod, gauntlet),
                 tmp.resolve("sheep-mod/.sheep/config/sheep.api"), tmp, apiLog);
@@ -101,14 +101,14 @@ class GauntletRuntimeHeadlessTest {
             assertNotNull(c, "missing case " + id);
             assertTrue(c.isPass(), id + " -> " + c.status + " actual=" + c.actual + " detail=" + c.detail);
         }
-        // These are explicitly documented bug probes; they must be recorded (expected FAIL in 0.9.3).
+        // Previously documented bug probes; fixed in 0.9.5 and expected to PASS.
         assertNotNull(cases.get("resource.read.leading_slash"));
         assertNotNull(cases.get("config.filename_traversal"));
         assertNotNull(cases.get("config.corrupt_json"));
-        assertTrue(cases.get("resource.read.leading_slash").isFail(),
-                "expected leading slash bug probe FAIL, got " + cases.get("resource.read.leading_slash").status);
-        assertTrue(cases.get("config.filename_traversal").isFail(),
-                "expected config filename traversal bug probe FAIL, got "
+        assertTrue(cases.get("resource.read.leading_slash").isPass(),
+                "leading slash must be rejected per API contract, got " + cases.get("resource.read.leading_slash").status);
+        assertTrue(cases.get("config.filename_traversal").isPass(),
+                "config filename traversal must be rejected, got "
                         + cases.get("config.filename_traversal").status);
         assertTrue(cases.get("config.corrupt_json").isWarn());
         assertFalse(cases.containsKey("harness.fatal"));
@@ -125,23 +125,23 @@ class GauntletRuntimeHeadlessTest {
     }
 
     @Test
-    void desktopInitOrderingBugLeavesLaterModsRulesAndScriptsUnloadedUntilReload() throws Exception {
+    void desktopInitRegistersAllModsBeforeApiLoadsRulesAndScripts() throws Exception {
         TestSupport.CaptureLogger apiLog = new TestSupport.CaptureLogger(false);
         TestSupport.CaptureLogger modLog = new TestSupport.CaptureLogger(true);
-        ModInfo apiMod = new ModInfo("sheep.api", "Sheep API", "0.9.3", tmp.resolve("api-src"), false);
+        ModInfo apiMod = new ModInfo("sheep.api", "Sheep API", "0.9.5", tmp.resolve("api-src"), false);
         ModInfo gauntlet = TestSupport.gauntletMod(source);
-        // Real SheepRuntime.initMods() adds each mod to activeMods immediately before invoking its
-        // initializer. When sheep.api initializes first, loadedMods() only contains sheep.api, so
-        // RuleEngine/ScriptRuntime see no other mods. Simulate that exact progression here.
+        // The fixed loader registers all contexts in LoaderContext.loadedMods() before
+        // invoking sheep.api's initializer, so RuleEngine/ScriptRuntime see every mod.
         java.util.List<ModInfo> liveLoaded = new java.util.ArrayList<ModInfo>();
         liveLoaded.add(apiMod);
-        LoaderContext apiCtx = TestSupport.context(apiMod, liveLoaded, tmp.resolve("real-order/sheep.api"), tmp, apiLog);
-        SheepApiRuntime.init(apiCtx);
-        assertTrue(RuleEngine.loadedRules().isEmpty(), "no rules loaded when only sheep.api is active");
-        assertTrue(ScriptRuntime.loadedScripts().isEmpty(), "no scripts loaded when only sheep.api is active");
-
-        // Loader loop reaches the gauntlet mod after sheep.api onLoad already finished.
         liveLoaded.add(gauntlet);
+        LoaderContext apiCtx = TestSupport.context(apiMod, liveLoaded, tmp.resolve("fixed-order/sheep.api"), tmp, apiLog);
+        SheepApiRuntime.init(apiCtx);
+        assertTrue(RuleEngine.loadedRules().contains("sheep.gauntlet:rules/gauntlet.json"),
+                RuleEngine.loadedRules().toString());
+        assertTrue(ScriptRuntime.loadedScripts().contains("sheep.gauntlet:scripts/gauntlet.js"),
+                ScriptRuntime.diagnosticsSummary());
+
         Path modConfig = tmp.resolve("sheep-mod/.sheep/config/sheep.gauntlet");
         LoaderContext modCtx = TestSupport.context(gauntlet, liveLoaded, modConfig, tmp, modLog);
         new GauntletMod().onLoad(modCtx);
@@ -149,21 +149,12 @@ class GauntletRuntimeHeadlessTest {
         assertTrue(Files.isRegularFile(report));
         Map<String, GauntletCase> cases = byId(modLog, report);
         assertNotNull(cases.get("rules.manifest_loaded"));
-        assertTrue(cases.get("rules.manifest_loaded").isFail(),
-                "rules.manifest_loaded should expose the desktop ordering bug: "
+        assertTrue(cases.get("rules.manifest_loaded").isPass(),
+                "rules.manifest_loaded should pass with fixed initialization order: "
                         + cases.get("rules.manifest_loaded").actual);
-        assertTrue(cases.get("script.loaded_or_skipped").isWarn(),
-                "script.loaded_or_skipped should WARN when script was not loaded at startup: "
+        assertTrue(cases.get("script.loaded_or_skipped").isPass(),
+                "script.loaded_or_skipped should pass with Nashorn: "
                         + cases.get("script.loaded_or_skipped").actual);
-        assertTrue(modLog.lines.stream().anyMatch(l -> l.contains("[GAUNTLET][FAIL] rules.manifest_loaded")));
-
-        // Reload after all mods are active proves the manifest/resources are valid and the bug is ordering.
-        SheepApi.reloadRules();
-        SheepApi.reloadScripts();
-        assertTrue(RuleEngine.loadedRules().contains("sheep.gauntlet:rules/gauntlet.json"),
-                RuleEngine.loadedRules().toString());
-        assertTrue(ScriptRuntime.loadedScripts().contains("sheep.gauntlet:scripts/gauntlet.js"),
-                ScriptRuntime.diagnosticsSummary());
         try {
             SheepApi.ui().removeOverlay("sheep.gauntlet.ui.probe");
         } catch (Throwable ignored) {

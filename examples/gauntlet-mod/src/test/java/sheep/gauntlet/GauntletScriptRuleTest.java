@@ -77,7 +77,7 @@ class GauntletScriptRuleTest {
             GauntletSupport.writeText(modDir.resolve(e.getKey()), e.getValue());
         }
         ModInfo mod = new ModInfo(modId, modId, "1.0.0", modDir, false);
-        ModInfo api = new ModInfo("sheep.api", "Sheep API", "0.9.3", tmp.resolve("api-source"), false);
+        ModInfo api = new ModInfo("sheep.api", "Sheep API", "0.9.5", tmp.resolve("api-source"), false);
         TestSupport.CaptureLogger apiLog = new TestSupport.CaptureLogger(false);
         TestSupport.CaptureLogger runnerLog = new TestSupport.CaptureLogger(true);
         LoaderContext apiCtx = TestSupport.context(api, Arrays.asList(api, mod),
@@ -116,8 +116,8 @@ class GauntletScriptRuleTest {
         files.put("scripts/syntax.js", "function (");
         files.put("scripts/good.js", "Sheep.log('good-script-loaded');");
         files.put("scripts/hook.js", "Sheep.on('frame', function (e) { Sheep.log('hook-frame'); });");
-        final Loaded loaded = load("test.script", "{schema:2,id:'test.script',version:'1.0.0',"
-                + "scripts:['scripts/empty.js','scripts/missing.js','scripts/syntax.js','scripts/good.js','scripts/hook.js']}",
+        final Loaded loaded = load("test.script", "{schemaVersion:3,id:'test.script',version:'1.0.0',"
+                + "custom:{sheep:{scripts:['scripts/empty.js','scripts/missing.js','scripts/syntax.js','scripts/good.js','scripts/hook.js']}}}",
                 files, "script1.json");
         loaded.runner.runCase("script.empty_missing_syntax", "scripts", "Empty/missing/syntax scripts",
                 "empty+good load; missing/syntax record errors; good script unaffected", "yes", false,
@@ -148,7 +148,7 @@ class GauntletScriptRuleTest {
     void scriptRuntimeListenerExceptionContractProbe() throws Exception {
         Map<String, String> files = new LinkedHashMap<String, String>();
         files.put("scripts/main.js", "Sheep.on('frame', function (e) { throw new Error('boom-listener'); });");
-        final Loaded loaded = load("test.scripterr", "{schema:2,id:'test.scripterr',version:'1.0.0',scripts:['scripts/main.js']}",
+        final Loaded loaded = load("test.scripterr", "{schemaVersion:3,id:'test.scripterr',version:'1.0.0',custom:{sheep:{scripts:['scripts/main.js']}}}",
                 files, "script2.json");
         loaded.runner.runCase("script.runtime_exception_isolation", "scripts", "Script runtime exception isolation",
                 "throwing listener is caught, error counted, other listeners still run", "yes", false,
@@ -191,7 +191,7 @@ class GauntletScriptRuleTest {
                 });
         GauntletCase contract = c(loaded.runner, "script.listener_error_disable_contract");
         assertNotNull(contract);
-        assertTrue(contract.isFail(), "documented bug probe should FAIL in 0.9.3: " + contract.actual);
+        assertTrue(contract.isPass(), "listener error contract should pass after fix: " + contract.actual);
     }
 
     @Test
@@ -202,7 +202,7 @@ class GauntletScriptRuleTest {
                         + "var h = Sheep.scheduleFrames(2, function () { Sheep.log('cancelled-task-fired'); });\n"
                         + "h.cancel();\n"
                         + "Sheep.scheduleFrames(1, function () { Sheep.log('live-task-fired'); });\n");
-        final Loaded loaded = load("test.scriptrm", "{schema:2,id:'test.scriptrm',version:'1.0.0',scripts:['scripts/main.js']}",
+        final Loaded loaded = load("test.scriptrm", "{schemaVersion:3,id:'test.scriptrm',version:'1.0.0',custom:{sheep:{scripts:['scripts/main.js']}}}",
                 files, "script3.json");
         SheepApi.events().post(new FrameEvent(1));
         SheepApi.events().post(new FrameEvent(2));
@@ -293,8 +293,8 @@ class GauntletScriptRuleTest {
         sandboxFiles.put("scripts/main.js",
                 "try { Java.type('java.io.File'); Sheep.log('BYPASS'); } catch (e) { Sheep.log('blocked'); }\n"
                         + "Sheep.log('math:' + Java.type('java.lang.Math').max(2, 5));\n");
-        final Loaded sandbox = load("test.sandbox", "{schema:2,id:'test.sandbox',version:'1.0.0',scriptSandbox:true,"
-                + "scripts:['scripts/main.js']}", sandboxFiles, "script4.json");
+        final Loaded sandbox = load("test.sandbox", "{schemaVersion:3,id:'test.sandbox',version:'1.0.0',custom:{sheep:{scriptSandbox:true,"
+                + "scripts:['scripts/main.js']}}}", sandboxFiles, "script4.json");
         sandbox.runner.runCase("script.sandbox_boundary", "scripts", "Script sandbox class filter",
                 "Java.type blocks java.io.File; allow-listed Math and Sheep facade remain usable",
                 "yes", false, new GauntletRunner.CaseBody() {
@@ -315,7 +315,7 @@ class GauntletScriptRuleTest {
         reloadFiles.put("scripts/main.js",
                 "Sheep.log('reload-loaded');\n"
                         + "Sheep.on('frame', function (e) { Sheep.log('frame-' + e.frame()); });\n");
-        final Loaded reload = load("test.reload", "{schema:2,id:'test.reload',version:'1.0.0',scripts:['scripts/main.js']}",
+        final Loaded reload = load("test.reload", "{schemaVersion:3,id:'test.reload',version:'1.0.0',custom:{sheep:{scripts:['scripts/main.js']}}}",
                 reloadFiles, "script5.json");
         SheepApi.events().post(new FrameEvent(1));
         boolean reloaded = SheepApi.reloadScripts();
@@ -357,7 +357,7 @@ class GauntletScriptRuleTest {
                 + "    {id:'frame-rule', on:'frame', do:[{action:'log', message:'fired {event.frame}'}]}\n"
                 + "  ]\n"
                 + "}\n");
-        final Loaded loaded = load("test.rules", "{schema:2,id:'test.rules',version:'1.0.0',rules:['rules/main.json']}",
+        final Loaded loaded = load("test.rules", "{schemaVersion:3,id:'test.rules',version:'1.0.0',custom:{sheep:{rules:['rules/main.json']}}}",
                 files, "rules1.json");
         WarDeclareEvent war = new WarDeclareEvent(3, 4);
         SheepApi.events().post(war);
@@ -415,10 +415,10 @@ class GauntletScriptRuleTest {
         files.put("rules/type.json", "{rules:[{id:'type', on:'gameReady', when:'not-an-object',"
                 + " do:{not:'an-array'}, priority:5}]}");
         final Loaded loaded = load("test.rulesbad",
-                "{schema:2,id:'test.rulesbad',version:'1.0.0',"
-                        + "rules:['rules/bad-missing-on.json','rules/bad-unknown-event.json',"
+                "{schemaVersion:3,id:'test.rulesbad',version:'1.0.0',"
+                        + "custom:{sheep:{rules:['rules/bad-missing-on.json','rules/bad-unknown-event.json',"
                         + "'rules/bad-syntax.json','rules/empty.json','rules/missing.json',"
-                        + "'rules/good.json','rules/type.json']}",
+                        + "'rules/good.json','rules/type.json']}}}",
                 files, "rules2.json");
         loaded.runner.runCase("rules.missing_fields_type", "rules", "Rules missing field/unknown event errors",
                 "missing on, unknown event, malformed/empty/missing rule files log errors while good file still loads",

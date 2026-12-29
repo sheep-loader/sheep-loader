@@ -38,8 +38,11 @@ class GauntletMixinAnnotationsTest {
         ModManifest manifest = ModManifest.parse(resources, false, read(resources.resolve("mod.json")));
         assertEquals("sheep.gauntlet.mixin", manifest.id);
         assertEquals("0.1.0", manifest.version);
-        assertTrue(manifest.gameVersions.contains("aoh3-win32-*"), manifest.gameVersions.toString());
+        assertEquals("pc", manifest.environment);
+        assertTrue(manifest.environmentMatches(false));
+        assertFalse(manifest.environmentMatches(true));
         assertTrue(manifest.mixins.contains("sheep.gauntlet.mixin.mixins.json"));
+        assertEquals(Arrays.asList("sheep.gauntlet.mixin.mixins.json"), manifest.activeMixins(false));
         assertEquals("sheep.gauntlet.mixin.GauntletMixinMod", manifest.mainClass);
 
         Map<String, Object> cfg = Json.parseObject(read(resources.resolve("sheep.gauntlet.mixin.mixins.json")));

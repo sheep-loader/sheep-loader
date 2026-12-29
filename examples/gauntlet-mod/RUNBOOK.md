@@ -16,8 +16,8 @@ java -jar sheep-installer/target/sheep-installer.jar check-mod examples/gauntlet
 
 - 运行 `examples/gauntlet-mod` 的 JUnit 会输出 `[GAUNTLET][PASS|WARN|FAIL]` 与 `[GAUNTLET] SUMMARY`，并把临时报告写到 JUnit 临时目录；它同时在 fake `LoaderContext` 下加载本 Mod 的 `mod.json`/规则/沙箱脚本/资源，验证 `report.json` 结构。
 - `GauntletCoreProbeTest` 覆盖 SemVer/Resolver/Overlay/JSON patch/LanguageProperties/坏 JSON/超长路径/固定随机种子与压力模式门控。
-- `GauntletScriptRuleTest` 覆盖空/缺失/语法错误脚本、运行时异常隔离、监听器移除、定时任务取消、日志/监听/调度配额、沙箱、规则多 action/占位符/cancel/缺字段/热重载。`script.listener_error_disable_contract` 按文档断言，预期记录为 `FAIL`（文档/实现不一致）。
-- 已知故意失败/警告见 `README.md` 与 `COVERAGE.md`。
+- `GauntletScriptRuleTest` 覆盖空/缺失/语法错误脚本、运行时异常隔离、监听器移除、定时任务取消、日志/监听/调度配额、沙箱、规则多 action/占位符/cancel/缺字段/热重载。`script.listener_error_disable_contract` 在 0.9.5 已修复，预期记录为 `PASS`；`manifest.semver.invalid_range`、`resource.read.leading_slash`、`config.filename_traversal`、`rules.manifest_loaded` 同样预期 `PASS`。
+- 已知 WARN/低风险行为见 `README.md` 与 `COVERAGE.md`；0.9.3 暴露并已在 0.9.5 修复的探针均预期 PASS。
 
 ## 2. 构建与安装到 PC 游戏
 
@@ -115,7 +115,7 @@ java -Djava.awt.headless=true -Xmx1g -jar /path/to/sheep-mobile-patcher.jar \
 
 - `sheep.gauntlet.android` 代码 Mod 加载，日志出现 `[GAUNTLET][PASS] android.platform.detected ...`、`android.rules`、`android.events_actions_ui`、`android.reload_data`，摘要 `[GAUNTLET] SUMMARY phase=android ...`；报告在 `.sheep/config/sheep.gauntlet.android/report.json`。
 - `android.scripts.skipped_gracefully`：日志可见 `Script mods skipped: no JavaScript (Nashorn) engine in this JRE`（或 `unable to create sandboxed JavaScript engine`），脚本未执行，Mod 继续运行，不崩溃。
-- `android.resource.leading_slash` 预期为 `FAIL`（与 PC 相同的前导斜杠问题）。
+- `android.resource.leading_slash` 预期为 `PASS`（0.9.5 已拒绝前导 `/`）。
 - 可选负向验证 Mixin 拒绝：把 `examples/gauntlet-android-mod/negative-fixtures/mixin-rejected/` 文件夹复制到 `/storage/emulated/0/sheep-mod/` 后重启；预期日志出现 `Mod problem [sheep.gauntlet.android.mixin.rejected]: Mixin configs are not supported on Android (ART); remove "mixins" from mod.json`，该 Mod 被禁用，其余 Mod 与游戏正常启动、不崩溃。验证后请删除该负向 fixture。
 
 ## 5. 故障排查

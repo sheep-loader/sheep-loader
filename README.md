@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader)](https://github.com/sheep-loader/sheep-loader/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-《文明时代 3 / Age of History 3》PC 端 Mod 加载器（当前版本 **0.9.4**）。
+《文明时代 3 / Age of History 3》PC 端 Mod 加载器（当前版本 **0.9.5**）。
 
 支持 Mixin/ASM 字节码、数据/资源/语言覆盖、声明式规则、JavaScript 脚本、代码 Mod 与 Scene2D 自定义 UI；安装后只新增 `sheep-mod/`，不改原版游戏文件。加载器通过 `sheep-mod/.sheep/bin/` 下的脚本启动，原版 Steam 启动入口保持原样。
 
@@ -12,11 +12,12 @@
 - **Mod 目录**：`sheep-mod/`
 - **支持平台**：Windows；Linux 通过 Wine 运行
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
-- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证，未发现问题；0.9.4 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，验证记录见 [docs/TESTING.md](docs/TESTING.md)。
+- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证，未发现问题；0.9.5 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，验证记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 主要特性
 
 - **Mixin / ASM**：任意 Mod 可直接使用 `@Mixin/@Inject/@Redirect/...` 修改游戏字节码；核心 Hook 覆盖生命周期、外交、建造、招兵、军队、战斗、围城、事件、AI 等 22 个目标类 / 67 条 Hook。
+- **Fabric 风格 Mod 格式**：`mod.json` 采用 `schemaVersion: 3`（硬切旧 schema 2），支持 `depends`/`recommends`/`suggests`/`breaks`/`conflicts`/`provides`、`entrypoints`、按平台筛选的 `mixins`、`jars` 嵌套 JAR 与 `custom.sheep`；不再按游戏构建版本过滤 Mod。
 - **数据与语言覆盖**：整文件覆盖、JSON 补丁（`set/remove/merge/append`）与 `lang/*.properties` 按 key 合并，支持多 Mod 叠加与加载顺序。
 - **sheep-api**：事件总线、文明/省份/军队/外交/经济访问、动作 API、内容查询、`Raw` 逃生口、Scene2D UI、原版菜单桥接、中文字体、每 Mod 配置与资源读取。
 - **脚本与规则**：Nashorn JavaScript 脚本、声明式 JSON 规则、脚本沙箱与配额。
@@ -101,7 +102,7 @@ Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名以 `
   java -jar sheep-installer.jar report --game-dir "<游戏目录>" --output sheep-report.zip
   ```
 
-- 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `904`），数值更大即视为更新版本。
+- 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `905`），数值更大即视为更新版本。
 
 完整命令行、更新源、回滚、便携启动、Mod 安装/签名与故障排查见 [docs/USAGE.md](docs/USAGE.md)。
 
@@ -115,8 +116,8 @@ Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名以 `
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 实现范围、架构、平台边界、已知限制 |
 | [docs/BUILDING.md](docs/BUILDING.md) | 从源码构建、模块、`runtime-libs/`、发布包校验 |
 | [docs/API.md](docs/API.md) / [docs/API_COOKBOOK.md](docs/API_COOKBOOK.md) | API 参考 / 常见代码示例 |
-| [docs/API_STABILITY.md](docs/API_STABILITY.md) | API 冻结声明、0.9.0+/1.0+ 兼容 `loaderApi` 写法与迁移 |
-| [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md) | Mod 目录/JAR、`mod.json`、依赖与排序 |
+| [docs/API_STABILITY.md](docs/API_STABILITY.md) | API 冻结声明、`schemaVersion: 3` 与 `depends` 兼容写法、迁移对照 |
+| [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md) | Mod 目录/JAR、`schemaVersion: 3` 的 `mod.json`、依赖/别名/冲突、嵌套 JAR 与排序 |
 | [docs/PATCH_FORMAT.md](docs/PATCH_FORMAT.md) | 数据覆盖与 JSON 补丁 |
 | [docs/LANGUAGE_FORMAT.md](docs/LANGUAGE_FORMAT.md) | 语言覆盖格式 |
 | [docs/RULES.md](docs/RULES.md) / [docs/SCRIPTING.md](docs/SCRIPTING.md) | 声明式规则 / JavaScript 脚本 Mod |

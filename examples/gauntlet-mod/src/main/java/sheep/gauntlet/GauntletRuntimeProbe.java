@@ -143,8 +143,7 @@ public final class GauntletRuntimeProbe {
                                 return GauntletRunner.Outcome.fail("yes",
                                         "absolute/leading-slash path is rejected per API.md",
                                         "leading slash accepted and returned " + bytes.length + " bytes",
-                                        "LoaderContextImpl.readResource strips leading '/' before validating; "
-                                                + "ResourceManager.normalizeResourcePath has the same behavior");
+                                        "LoaderContextImpl.readResource / ResourceManager must reject leading '/'");
                             }
                             return GauntletRunner.Outcome.pass("yes", "rejected", "returned null", "");
                         } catch (IllegalArgumentException expected) {
@@ -295,8 +294,7 @@ public final class GauntletRuntimeProbe {
                             return GauntletRunner.Outcome.fail("yes",
                                     "config fileName stays inside " + base,
                                     "escaped config dir: " + escapes,
-                                    "SheepApi.config(modId, fileName) calls ModConfig.load(configDir, fileName) "
-                                            + "without validating '../' or absolute fileName (no file was written)");
+                                    "SheepApi.config(modId, fileName) / ModConfig.load(configDir, fileName) must reject '../' or absolute fileName");
                         }
                         return GauntletRunner.Outcome.pass("yes", "contained in mod config dir",
                                 "all file names contained or rejected", "");

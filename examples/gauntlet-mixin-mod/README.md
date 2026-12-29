@@ -1,6 +1,6 @@
 # Sheep Gauntlet Mixin 探针（PC 专属，0.1.0）
 
-`id: sheep.gauntlet.mixin`，`game: ["aoh3-win32-*"]`。仅 PC 使用，Android 不支持 Mixin/ASM（ART 无运行时类转换）。
+`id: sheep.gauntlet.mixin`，`schemaVersion: 3`、`environment: "pc"`、`mixins: [{config, environment: "pc"}]`。仅 PC 使用，Android 不支持 Mixin/ASM（ART 无运行时类转换；`environment: "pc"` 在 Android 被忽略且不触发 Mixin 拒绝）。
 
 - 配置文件 `sheep.gauntlet.mixin.mixins.json`：`required:false`、`injectors.defaultRequire:0`，每个 `@Inject` 显式 `require=0`，目标是旧版/不同构建签名变化时尽量降级，不因缺失可选注入点中止启动。
 - 覆盖点：

@@ -9,8 +9,8 @@
 | 模块 | 平台 | 作用 | N/A 说明 |
 |---|---|---|---|
 | `examples/gauntlet-mod`（id `sheep.gauntlet`） | PC + Android（Android 需 `pack-mod` 转 DEX） | 共享数据/补丁/语言/规则 + 安全 API 运行时探针 + 报告 | — |
-| `examples/gauntlet-mixin-mod`（id `sheep.gauntlet.mixin`） | **仅 PC**（`game: ["aoh3-win32-*"]`） | Mixin/ASM 注解、注入点、可选兼容探针 | Android 不支持 Mixin/ASM（ART 无运行时类转换），该模块不进入 Android；Android 端由解析器拒绝并给出原因 |
-| `examples/gauntlet-android-mod`（id `sheep.gauntlet.android`） | **仅 Android**（`game: ["aoh3-android-*"]`） | Android DEX 代码 Mod 探针（`pack-mod` 转换后运行），验证共享 API、规则、配置、UI 注册表以及 `scripts` 在 Android 被跳过 | PC 不匹配 `game`，不会加载 |
+| `examples/gauntlet-mixin-mod`（id `sheep.gauntlet.mixin`） | **仅 PC**（`environment: "pc"`） | Mixin/ASM 注解、注入点、可选兼容探针 | Android 不支持 Mixin/ASM（ART 无运行时类转换），该模块不进入 Android；Android 端由解析器拒绝并给出原因 |
+| `examples/gauntlet-android-mod`（id `sheep.gauntlet.android`） | **仅 Android**（`environment: "android"`） | Android DEX 代码 Mod 探针（`pack-mod` 转换后运行），验证共享 API、规则、配置、UI 注册表以及 `scripts` 在 Android 被跳过 | `environment: "pc"` 在 Android 不加载 |
 
 ## 1. manifest / 依赖 / 排序
 
@@ -20,11 +20,11 @@
 | SemVer `~` 边界 | `manifest.semver.tilde` | `~1.2.3` 接受 1.2.9，拒绝 1.3.0 | yes |
 | 预发布版本 | `manifest.semver.prerelease` | `1.0.0-beta < 1.0.0`，按字典序比较 | yes（`MOD_FORMAT.md` §版本范围语法） |
 | 上下限 AND 组合 | `manifest.semver.and_bounds` | `>=1.0.0, <2.0.0` 接受 1.9.9，拒绝 2.0.0 与 0.9.9 | yes |
-| 非法版本范围 | `manifest.semver.invalid_range` | 非法 `loaderApi`/依赖范围应使该 Mod 被禁用并记录 error，而不是让解析过程抛出未捕获异常 | yes（若抛异常则 FAIL；当前源码 `SemVer.satisfies` 不捕获非法 requirement，为疑似加载器缺陷） |
+| 非法版本范围 | `manifest.semver.invalid_range` | 非法依赖范围应使该 Mod 被禁用并记录 error，而不是让解析过程抛出未捕获异常（0.9.5 已修复） | yes（`VersionRequirement` 校验；解析单包隔离） |
 | 依赖顺序/priority/loadAfter | `manifest.resolve.order` | 依赖在声明方之前，`loadAfter` 生效，`priority` 数值小先加载，平局按 id | yes（`ModResolver.java`） |
 | 重复 mod id | `manifest.resolve.duplicate_id` | 重复 id 报错，先发现者保留，另一份禁用 | yes（`ModResolverTest`） |
 | 缺失依赖/循环/冲突 | `manifest.resolve.missing_cycle_conflict` | 缺失依赖、依赖环与被环阻塞者、声明式冲突均记录 error 并禁用相关方 | yes |
-| 缺失/未知字段 | `manifest.manifest.unknown_missing_fields` | 未知字段忽略；缺失 id/version、非法 id、priority 非数字被拒绝；`schema` 仅保留 | yes（`ModManifest.java`） |
+| 缺失/未知字段 | `manifest.manifest.unknown_missing_fields` | 未知顶层字段记录 warning 忽略；缺失 `schemaVersion`/id/version、非法 id、非数字 priority、旧 schema 2 被拒绝 | yes（`ModManifest.java`，`schemaVersion: 3`） |
 | 重复 JSON 键 | `manifest.manifest.duplicate_json_keys` | 记录“后值覆盖前值”的当前行为（文档未规定，标 WARN） | partial（`Json.java` LinkedHashMap.put 静默覆盖） |
 | 目录 Mod vs JAR Mod | `manifest.package.dir_jar_rules` | 目录 `mod.json` 与 jar 根部 `mod.json` 均可发现；无 `mod.json` 的 jar 忽略并 warning；`.jar.bak/.jar.disabled` 忽略；`.JAR` 大小写按实现接受 | yes（`MOD_FORMAT.md` §1） |
 | 资源文件名大小写/空格/中文/空文件 | `manifest.resource_names_empty` | overlay 能索引并解析 `CaseProbe.txt`、`with space.txt`、`中文.txt`、0 字节文件；路径保持相对规范 | yes（`OverlayEngine` 任意相对路径；大小写取决于底层文件系统） |
@@ -53,13 +53,13 @@
 | 功能点 | 用例 ID | 预期结果 | 是否支持 / 依据 |
 |---|---|---|---|
 | `readResource` 正常/二进制 | `resource.read.normal_types` | 读取文本、中文/空格/大小写路径、二进制字节完全一致、空文件返回 0 字节 | yes |
-| 前导斜杠 | `resource.read.leading_slash` | API 文档称拒绝绝对路径；当前实现会剥离 `/` 后读取，若接受则标 FAIL 并以日志/报告记录 | 预期 yes，实际行为见报告（疑似 bug） |
+| 前导斜杠 | `resource.read.leading_slash` | API 文档要求拒绝绝对路径；0.9.5 起抛出 `IllegalArgumentException`，接受则 FAIL | yes（0.9.5 修复） |
 | `../` 路径穿越 | `resource.read.traversal` | 抛出 `IllegalArgumentException`，不读取资源 | yes |
 | 反斜杠 | `resource.read.backslash` | 规范化为 `/` 后读取（安全但不属文档承诺，标 WARN 记录当前行为） | partial |
 | 不存在路径 | `resource.read.missing` | 返回 `null`；`hasResource` 返回 `false` | yes |
 | `hasResource` 镜像 | `resource.has.mirror` | 正常/不存在/穿越路径不崩溃；穿越路径显式拒绝（抛出或 false） | yes |
 | 每 Mod 配置隔离 | `config.isolation` | `configDir()` 与 `SheepApi.configDir(id)` 隔离；非法 modId（`/`、`\`、`..`）被拒绝 | yes |
-| `config(modId, fileName)` 文件名穿越 | `config.filename_traversal` | 文件名不应逃逸本 Mod 配置目录；若解析到配置目录外（不写入）标 FAIL | 预期 yes，实际见报告（疑似 bug） |
+| `config(modId, fileName)` 文件名穿越 | `config.filename_traversal` | 文件名不应逃逸本 Mod 配置目录；0.9.5 起显式拒绝 `../` 与绝对路径 | yes（0.9.5 修复） |
 | 损坏 JSON | `config.corrupt_json` | `ModConfig.load` 不崩溃，使用默认值（记录 WARN：无诊断日志） | partial（源码注释说明回退；API 文档未写） |
 | 保存失败 | `config.save_failure` | `save()` 抛 `IllegalStateException`，`trySave()` 返回 `false` | yes（`API.md` §4） |
 | 重载往返 | `config.reload_roundtrip` | `set/save` 后重新 load 读回 string/int/long/double/boolean | yes |
@@ -89,7 +89,7 @@
 
 | 功能点 | 用例 ID | 预期结果 | 是否支持 / 依据 |
 |---|---|---|---|
-| 规则清单加载 | `rules.manifest_loaded` | `mod.json` 的 `rules` 文件被加载，`RuleEngine.loadedRules()` 包含 `sheep.gauntlet:rules/gauntlet.json` | yes；PC 真实启动若受 `SheepRuntime.initMods` 顺序影响可能 FAIL（见下文疑似 bug） |
+| 规则清单加载 | `rules.manifest_loaded` | `custom.sheep.rules` 文件被加载，`RuleEngine.loadedRules()` 包含 `sheep.gauntlet:rules/gauntlet.json` | yes（0.9.5 修复初始化顺序） |
 | 多 action / 占位符 / cancel | `rules.multi_action_placeholder_cancel` | 多个 `do` 顺序执行；`{event.x}`、`$event.x`、`$player` 替换；`cancel:true` 取消 Cancellable 事件；缺失占位符替换为空或保留（记录实际） | yes |
 | 缺字段/类型错误 | `rules.missing_fields_type` | 缺 `on`、未知事件、非法 JSON/空文件/缺失文件只记录 `[rules:...]` error，不影响 good 规则；加载列表可能包含 0 条规则的合法文件 | yes |
 | 规则 `when`/`do` 类型错误 | `rules.priority`（附带记录） | `when` 非对象被当作无条件、`do` 非数组被当作空数组（当前实现静默接受，标 WARN） | partial（`RuleEngine` 源码行为，文档未明确） |
@@ -100,7 +100,7 @@
 | 脚本加载/Android 跳过 | `script.loaded_or_skipped` | PC+Nashorn 加载 `scripts/gauntlet.js`；Android 无 Nashorn 时记录跳过且 Mod 继续运行 | yes（PC）/ partial（Android 跳过，见 `PLATFORMS.md`） |
 | 空/缺失/语法错误脚本 | `script.empty_missing_syntax` | 空脚本成功加载；缺失/语法错误记录 `[script:...]` error 并计入 loadFailure，不影响其他脚本/Mod | yes |
 | 运行时异常 | `script.runtime_exception_isolation` | 监听器抛异常被 ScriptFacade 捕获、记录 error，不影响其他监听器/事件总线 | yes |
-| 监听器异常后禁用脚本 | `script.listener_error_disable_contract` | `SCRIPTING.md`/`API.md` 称监听器异常后禁用该脚本；当前实现只记错仍保持 active——若未禁用标 FAIL | 预期 yes；若不符标 FAIL（疑似文档/实现不一致） |
+| 监听器异常后禁用脚本 | `script.listener_error_disable_contract` | 监听器抛异常后禁用该脚本并从 loaded/active 移除，运行错误计数保留 | yes（0.9.5 修复） |
 | 监听器移除 | `script.listener_removal` | 脚本关闭 `Subscription` 后不再触发，quota 计数释放 | yes |
 | 定时任务取消 | `script.scheduler_cancel` | `scheduleFrames/Seconds` 返回句柄可 `cancel()`；取消后不再执行；`dispose` 清理任务 | yes |
 | 日志/监听/调度配额 | `script.log_quota` | 超日志配额后抑制并仅警告一次；监听/调度配额超限抛 `IllegalStateException` | yes（`SCRIPTING.md` §6） |
@@ -125,7 +125,7 @@
 
 | 功能点 | 用例 ID | 预期结果 | 是否支持 / 依据 |
 |---|---|---|---|
-| manifest/mixin config | `mixin.manifest_config` | `game: ["aoh3-win32-*"]`，mixin 配置位于 jar 根部、`required:false`、`defaultRequire:0` | yes |
+| manifest/mixin config | `mixin.manifest_config` | `environment: "pc"`，mixin 配置位于 jar 根部、`required:false`、`defaultRequire:0` | yes |
 | 重载方法 / static / virtual | `mixin.annotations.overloads_static_virtual` | `MenuManager.draw` 两个重载、`Game_Calendar.updateDateNextTurn()V` static、`AA_Game.create/render/dispose` virtual 均有注解且描述符匹配真实签名 | yes（描述符来自适配器/HookTransformer） |
 | HEAD / RETURN / TAIL | `mixin.annotations.head_return_tail` | `create` HEAD/RETURN、`dispose` HEAD/TAIL、`render` RETURN 注入点齐全 | yes（Sponge Mixin 0.8.7） |
 | cancellable / 参数 / 返回值 | `mixin.annotations.cancellable_args_return` | `MenuManager.actionDown(II)Z` 使用 `CallbackInfoReturnable<Boolean>` + `cancellable=true`；`MenuManager.draw(SpriteBatch)`/int 参数与 `nextDays(int)` 参数透传；**不调用 cancel/setReturnValue，不改危险逻辑** | yes |
@@ -138,9 +138,9 @@
 
 | 功能点 | 用例 ID | 预期结果 | 是否支持 / 依据 |
 |---|---|---|---|
-| 平台能力区分 | `android.platform.detected` | 主 Mod `game` 同时声明 PC/Android；PC Mixin 模块声明 `aoh3-win32-*`；Android DEX 模块声明 `aoh3-android-*` | yes |
+| 平台能力区分 | `android.platform.detected` | 主 Mod `environment: "*"`；PC Mixin 模块 `environment: "pc"`；Android DEX 模块 `environment: "android"` | yes |
 | 共享数据/规则/API | `android.resource_config`、`android.rules` | Android 上 `readResource`、配置隔离、规则加载/日志动作可用 | yes（`PLATFORMS.md`） |
-| 前导斜杠资源路径（Android） | `android.resource.leading_slash` | `MobileLoaderContext.readResource("/probe.txt")` 按 API.md 应拒绝；若接受则 FAIL（与 PC 同类缺陷） | 预期 yes，实际见报告（疑似 bug） |
+| 前导斜杠资源路径（Android） | `android.resource.leading_slash` | `MobileLoaderContext.readResource("/probe.txt")` 拒绝前导 `/`；接受则 FAIL | yes（0.9.5 修复） |
 | `scripts` 不支持 | `android.scripts.skipped_gracefully` | Android 模块声明脚本但无 Nashorn，日志记录跳过/错误且 Mod 继续加载、不崩溃 | yes（跳过/报错，`PLATFORMS.md`） |
 | Mixin/ASM 不支持 | `android.mixin_rejected` | Android 解析器对 `mixins` 给出 “Mixin configs are not supported on Android (ART)” 并禁用该 Mod；本仓库提供负向 fixture 文档指令，不实际打包进 Android 主模块 | yes（代码路径 `ModResolver.validateAndroidCodeMod`）；真机端由负向 fixture 手动验证 |
 | DEX 转换 | `android.dex.pack_mod` | `./mvnw -pl examples/gauntlet-android-mod -am package` 得到 JVM jar；用 `sheep-loader-android` 的 `sheep-mobile-patcher.jar pack-mod` 产出含 `classes.dex` + `mod.json` 的 DEX jar | yes（在可用环境实际执行 `pack-mod` 校验） |
@@ -162,11 +162,11 @@
 | 压力配置/UI/JSON/重载 | `stress.config_roundtrip`、`stress.ui_overlay_churn`、`stress.fuzz_json_seeded`、`stress.overlay_reload` | 全部有界、可恢复、可单独禁用；不触碰存档/游戏文件/网络 | yes |
 | 全部用例可单独关闭 | `harness.disable_filter` | 配置 `disabled` / 环境变量 `SHEEP_GAUNTLET_DISABLE` / `SHEEP_GAUNTLET_ONLY` 可关闭或只跑指定前缀用例 | yes |
 
-## 10. 已被 Gauntlet 暴露的疑似加载器缺陷（0.9.3 源码）
+## 10. Gauntlet 暴露并已在 0.9.5 修复的缺陷
 
-1. **非法版本范围使 ModResolver 崩溃**：`SemVer.satisfies` 对非法 requirement（如 `>=abc`）抛 `IllegalArgumentException`，`ModResolver.resolve` 未捕获；`manifest.semver.invalid_range` 计 FAIL。最小复现：`mod.json` 写 `"loaderApi": ">=abc"` 或依赖 `">=abc"`。
-2. **PC 端 `sheep.api` 初始化时看不到后续 Mod，导致 scripts/rules 启动时不加载**：`SheepRuntime.initMods()` 逐项加入 `activeMods` 后才调用各 Mod `onLoad`；`sheep.api` 因依赖排序先初始化，此时 `context.loadedMods()` 只有 `sheep.api`，`RuleEngine.loadAll`/`ScriptRuntime.loadAll` 遍历不到其他 Mod；调用 `SheepApi.reloadScripts()`/`reloadRules()`（此时所有 Mod 已加入）后才加载。JUnit `GauntletRuntimeHeadlessTest.desktopInitOrderingBugLeavesLaterModsRulesAndScriptsUnloadedUntilReload` 模拟并复现。Android 端因先构建完整 `activeMods` 再 `initApi()` 不受此影响。
-3. **`config(modId, fileName)` 文件名可逃逸配置目录**：`SheepApi.config(modId, "../x.json")` / 绝对路径未被校验；`config.filename_traversal` 计 FAIL（只做路径检查不写入）。
-4. **`readResource` 文档称拒绝绝对路径但实现剥离前导 `/`**：桌面 `LoaderContextImpl`/`ResourceManager` 与 Android `MobileLoaderContext` 均如此；`resource.read.leading_slash` 计 FAIL。
-5. **脚本监听器异常不会禁用脚本**：`SCRIPTING.md`/`API.md` 与 `ScriptFacade` 实现不一致；JUnit `script.listener_error_disable_contract` 计 FAIL。
-6. **未文档化/安全相关行为（WARN/记录）**：重复 JSON 键静默后值覆盖；未知 patch op 延迟到 resolve 报错；`JsonPatchEngine.apply` 失败时已修改传入 root（Overlay 层因每次重新 parse 仍原子回退）；未激活 `UiScreen` restore 不 dispose；`ModConfig.load` 损坏 JSON 无诊断静默回退；规则 `when`/`do` 类型错误静默当作空。
+1. **非法版本范围使 ModResolver 崩溃（0.9.5 修复）**：通过 `VersionRequirement` 在清单解析阶段校验并归属到具体 Mod/依赖，非法范围只禁用该 Mod，不再拖垮解析。`manifest.semver.invalid_range` 现为 PASS。
+2. **PC 端初始化顺序导致 rules/scripts 启动时不加载（0.9.5 修复）**：`SheepRuntime.initMods()` 现在先注册全部启用 Mod 及其 `LoaderContext`，再按顺序执行 `ModInitializer.onLoad`；`GauntletRuntimeHeadlessTest.desktopInitRegistersAllModsBeforeApiLoadsRulesAndScripts` 验证 `sheep.api` 首次初始化即可加载后续 Mod 的 `custom.sheep.rules` / `custom.sheep.scripts`。
+3. **`config(modId, fileName)` 文件名可逃逸配置目录（0.9.5 修复）**：`SheepApi.config` / `ModConfig.load(configDir, fileName)` 现在拒绝 `../`、绝对路径与路径分隔符。
+4. **`readResource` 前导 `/` 未拒绝（0.9.5 修复）**：桌面 `LoaderContextImpl`/`ResourceManager` 与 Android `MobileLoaderContext` 现在均显式拒绝前导 `/`。
+5. **脚本监听器异常不会禁用脚本（0.9.5 修复）**：`ScriptFacade` 捕获监听器异常后关闭监听/任务并从 `ScriptRuntime` loaded/active 中移除。
+6. **仍按 WARN/记录保留的未文档化/低风险行为**：重复 JSON 键静默后值覆盖；未知 patch op 延迟到 resolve 报错；`JsonPatchEngine.apply` 失败时已修改传入 root（Overlay 层因每次重新 parse 仍原子回退）；未激活 `UiScreen` restore 不 dispose；`ModConfig.load` 损坏 JSON 无诊断静默回退；规则 `when`/`do` 类型错误静默当作空。

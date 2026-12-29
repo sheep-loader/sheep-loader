@@ -115,56 +115,44 @@ public final class GauntletCoreProbe {
                 });
 
         r.runCase("manifest.semver.invalid_range", "manifest", "Invalid SemVer range handling",
-                "invalid loaderApi/dependency range disables the mod with an error instead of crashing resolution",
+                "invalid dependency range is rejected per mod with an error instead of crashing resolution",
                 "yes", false, new GauntletRunner.CaseBody() {
                     @Override public GauntletRunner.Outcome run() throws Exception {
                         Path home = fresh(root, "invalid-range");
-                        writeMod(home.resolve("bad-api"), "{id:'bad.api.range', version:'1.0.0', loaderApi:'>=abc'}");
-                        writeMod(home.resolve("bad-dep-base"), "{id:'bad.dep.base', version:'1.0.0'}");
-                        writeMod(home.resolve("bad-dep"), "{id:'bad.dep', version:'1.0.0', dependencies:{'bad.dep.base':'>=abc'}}");
-                        StringBuilder detail = new StringBuilder();
-                        boolean threw = false;
+                        writeMod(home.resolve("bad-api"), "{schemaVersion:3,id:'bad.api.range',version:'1.0.0',depends:{sheeploader:'>=abc'}}");
+                        writeMod(home.resolve("bad-dep-base"), "{schemaVersion:3,id:'bad.dep.base', version:'1.0.0'}");
+                        writeMod(home.resolve("bad-dep"), "{schemaVersion:3,id:'bad.dep', version:'1.0.0', depends:{'bad.dep.base':'>=abc'}}");
                         try {
                             ModResolution res = ModResolver.resolve(home, adapter(), ModConfig.defaults(), SheepLog.silent());
-                            detail.append("resolved ordered=").append(ids(res)).append(" errors=").append(res.errors);
-                            boolean rejected = res.errors.containsKey("bad.api.range")
-                                    && res.errors.containsKey("bad.dep") && res.ordered.isEmpty();
+                            boolean rejected = res.errors.containsKey("bad-api") && res.errors.containsKey("bad-dep")
+                                    && ids(res).equals(Arrays.asList("bad.dep.base"));
                             if (rejected) {
                                 return GauntletRunner.Outcome.pass("yes",
-                                        "invalid ranges reject mods with errors",
-                                        "invalid ranges rejected gracefully", detail.toString());
+                                        "invalid ranges reject only invalid manifests",
+                                        "invalid ranges rejected gracefully",
+                                        "ordered=" + ids(res) + " errors=" + res.errors);
                             }
                             return GauntletRunner.Outcome.fail("yes",
-                                    "invalid ranges reject mods with errors",
-                                    "invalid ranges not rejected", detail.toString());
+                                    "invalid ranges reject only invalid manifests",
+                                    "ordered=" + ids(res), "errors=" + res.errors);
                         } catch (Throwable t) {
-                            threw = true;
-                            detail.append("resolve threw ").append(GauntletSupport.exceptionSummary(t));
+                            return GauntletRunner.Outcome.fail("yes",
+                                    "invalid ranges never crash resolution",
+                                    "resolve threw " + GauntletSupport.exceptionSummary(t),
+                                    "minimal repro mod.json schemaVersion 3 with depends range >=abc");
                         }
-                        try {
-                            SemVer.satisfies("1.0.0", ">=abc");
-                            detail.append("; direct SemVer.satisfies did not throw");
-                        } catch (Throwable t2) {
-                            detail.append("; direct SemVer.satisfies threw ").append(t2.getClass().getSimpleName())
-                                    .append(": ").append(t2.getMessage());
-                        }
-                        return GauntletRunner.Outcome.fail("yes",
-                                "invalid ranges reject mods with errors",
-                                "ModResolver.resolve threw " + (threw ? "IllegalArgumentException" : "unexpectedly"),
-                                "minimal repro mod.json {id:'bad.api.range',version:'1.0.0',loaderApi:'>=abc'}; "
-                                        + detail);
                     }
                 });
 
         r.runCase("manifest.resolve.order", "manifest", "Dependency/loadAfter/priority ordering",
-                "dependencies and loadAfter respected; lower priority first; ties by id", "yes", false,
+                "depends and loadAfter (custom.sheep) respected; lower priority first; ties by id", "yes", false,
                 new GauntletRunner.CaseBody() {
                     @Override public GauntletRunner.Outcome run() throws Exception {
                         Path home = fresh(root, "order");
-                        writeMod(home.resolve("a"), "{id:'mod.a', version:'1.0.0'}");
-                        writeMod(home.resolve("b"), "{id:'mod.b', version:'1.0.0', loadAfter:['mod.a'], priority:-10}");
-                        writeMod(home.resolve("c"), "{id:'mod.c', version:'1.0.0', dependencies:{'mod.a':'>=1.0.0'}, priority:-20}");
-                        writeMod(home.resolve("d"), "{id:'mod.d', version:'1.0.0', loadAfter:['mod.c']}");
+                        writeMod(home.resolve("a"), "{schemaVersion:3, id:'mod.a', version:'1.0.0'}");
+                        writeMod(home.resolve("b"), "{schemaVersion:3, id:'mod.b', version:'1.0.0', custom:{sheep:{loadAfter:['mod.a'], priority:-10}}}");
+                        writeMod(home.resolve("c"), "{schemaVersion:3, id:'mod.c', version:'1.0.0', depends:{'mod.a':'>=1.0.0'}, custom:{sheep:{priority:-20}}}");
+                        writeMod(home.resolve("d"), "{schemaVersion:3, id:'mod.d', version:'1.0.0', custom:{sheep:{loadAfter:['mod.c']}}}");
                         ModResolution res = ModResolver.resolve(home, adapter(), ModConfig.defaults(), SheepLog.silent());
                         List<String> expected = Arrays.asList("mod.a", "mod.c", "mod.b", "mod.d");
                         boolean ok = res.errors.isEmpty() && expected.equals(ids(res));
@@ -177,8 +165,8 @@ public final class GauntletCoreProbe {
                 new GauntletRunner.CaseBody() {
                     @Override public GauntletRunner.Outcome run() throws Exception {
                         Path home = fresh(root, "duplicate");
-                        writeMod(home.resolve("first"), "{id:'mod.same', version:'1.0.0'}");
-                        writeMod(home.resolve("second"), "{id:'mod.same', version:'2.0.0'}");
+                        writeMod(home.resolve("first"), "{schemaVersion:3, id:'mod.same', version:'1.0.0'}");
+                        writeMod(home.resolve("second"), "{schemaVersion:3, id:'mod.same', version:'2.0.0'}");
                         ModResolution res = ModResolver.resolve(home, adapter(), ModConfig.defaults(), SheepLog.silent());
                         boolean ok = res.ordered.size() == 1 && "mod.same".equals(res.ordered.get(0).id)
                                 && res.errors.containsKey("second")
@@ -193,12 +181,12 @@ public final class GauntletCoreProbe {
                 "yes", false, new GauntletRunner.CaseBody() {
                     @Override public GauntletRunner.Outcome run() throws Exception {
                         Path home = fresh(root, "problems");
-                        writeMod(home.resolve("ok"), "{id:'mod.ok', version:'1.0.0'}");
-                        writeMod(home.resolve("missing"), "{id:'mod.missing', version:'1.0.0', dependencies:{'mod.nope':'*'}}");
-                        writeMod(home.resolve("c1"), "{id:'mod.c1', version:'1.0.0', loadAfter:['mod.c2']}");
-                        writeMod(home.resolve("c2"), "{id:'mod.c2', version:'1.0.0', loadAfter:['mod.c1']}");
-                        writeMod(home.resolve("target"), "{id:'mod.target', version:'1.2.0'}");
-                        writeMod(home.resolve("declarer"), "{id:'mod.declarer', version:'1.0.0', conflicts:{'mod.target':'>=1.0.0'}}");
+                        writeMod(home.resolve("ok"), "{schemaVersion:3, id:'mod.ok', version:'1.0.0'}");
+                        writeMod(home.resolve("missing"), "{schemaVersion:3, id:'mod.missing', version:'1.0.0', depends:{'mod.nope':'*'}}");
+                        writeMod(home.resolve("c1"), "{schemaVersion:3, id:'mod.c1', version:'1.0.0', custom:{sheep:{loadAfter:['mod.c2']}}}");
+                        writeMod(home.resolve("c2"), "{schemaVersion:3, id:'mod.c2', version:'1.0.0', custom:{sheep:{loadAfter:['mod.c1']}}}");
+                        writeMod(home.resolve("target"), "{schemaVersion:3, id:'mod.target', version:'1.2.0'}");
+                        writeMod(home.resolve("declarer"), "{schemaVersion:3, id:'mod.declarer', version:'1.0.0', conflicts:{'mod.target':'>=1.0.0'}}");
                         ModResolution res = ModResolver.resolve(home, adapter(), ModConfig.defaults(), SheepLog.silent());
                         List<String> ordered = ids(res);
                         boolean ok = ordered.contains("mod.ok") && ordered.contains("mod.target")
@@ -220,14 +208,15 @@ public final class GauntletCoreProbe {
                         Path base = root.resolve("manifest-parse");
                         Files.createDirectories(base);
                         ModManifest m = ModManifest.parse(base, false,
-                                "{schema:99, id:'mod.unknown', version:'1.0.0', futureField:{a:1}, priority:3}");
+                                "{schemaVersion:3, id:'mod.unknown', version:'1.0.0', futureField:{a:1}, custom:{sheep:{priority:3}}}");
                         boolean ok = "mod.unknown".equals(m.id) && "mod.unknown".equals(m.name) && m.priority == 3;
                         String[] bad = {
                                 "{version:'1.0.0'}",
-                                "{id:'mod.x'}",
-                                "{id:'Bad ID', version:'1.0.0'}",
-                                "{id:'mod.x', version:'1.0.0', priority:'high'}",
-                                "{id:'mod.x', version:'1.0.0', mixins:['../evil.json']}"
+                                "{schemaVersion:3,id:'mod.x'}",
+                                "{schemaVersion:3,id:'Bad ID', version:'1.0.0'}",
+                                "{schemaVersion:3,id:'mod.x', version:'1.0.0', custom:{sheep:{priority:'high'}}}",
+                                "{schemaVersion:3,id:'mod.x', version:'1.0.0', mixins:[{config:'../evil.json'}]}",
+                                "{schema:2,id:'legacy.mod', version:'1.0.0'}"
                         };
                         StringBuilder detail = new StringBuilder("valid priority=").append(m.priority);
                         for (String json : bad) {
@@ -269,15 +258,15 @@ public final class GauntletCoreProbe {
                 "yes", false, new GauntletRunner.CaseBody() {
                     @Override public GauntletRunner.Outcome run() throws Exception {
                         Path home = fresh(root, "packages");
-                        writeMod(home.resolve("folder-mod"), "{id:'mod.folder', version:'1.0.0'}");
+                        writeMod(home.resolve("folder-mod"), "{schemaVersion:3, id:'mod.folder', version:'1.0.0'}");
                         writeJar(home.resolve("packed.jar"), "mod.jar",
-                                "{id:'mod.jar', version:'1.0.0'}", "game/jar-probe.txt", "jar-ok");
+                                "{schemaVersion:3, id:'mod.jar', version:'1.0.0'}", "game/jar-probe.txt", "jar-ok");
                         writeJar(home.resolve("upper.JAR"), "mod.upper",
-                                "{id:'mod.upper', version:'1.0.0'}", "game/upper-probe.txt", "upper-ok");
+                                "{schemaVersion:3, id:'mod.upper', version:'1.0.0'}", "game/upper-probe.txt", "upper-ok");
                         writeJar(home.resolve("ignored.jar.bak"), "mod.ignored",
-                                "{id:'mod.ignored', version:'1.0.0'}", null, null);
+                                "{schemaVersion:3, id:'mod.ignored', version:'1.0.0'}", null, null);
                         writeJar(home.resolve("disabled.jar.disabled"), "mod.disabled",
-                                "{id:'mod.disabled', version:'1.0.0'}", null, null);
+                                "{schemaVersion:3, id:'mod.disabled', version:'1.0.0'}", null, null);
                         writeJar(home.resolve("no-manifest.jar"), null, null, "game/no.txt", "x");
                         Path noManifestDir = home.resolve("empty-folder");
                         Files.createDirectories(noManifestDir);
@@ -303,14 +292,14 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/base.txt"), "base");
                         Path mod = caseRoot.resolve("mods/dir");
-                        writeMod(mod, "{id:'mod.names', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'mod.names', version:'1.0.0'}");
                         writeNames(mod);
                         OverlayEngine dirEngine = engine(game, caseRoot.resolve("cache-dir"),
                                 new OverlayEngine.Source("mod.names", 0, mod, false));
                         boolean dirOk = checkNames(dirEngine);
                         Path jar = caseRoot.resolve("mods/names.jar");
                         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
-                            put(zip, "mod.json", "{id:'mod.names.jar', version:'1.0.0'}");
+                            put(zip, "mod.json", "{schemaVersion:3, id:'mod.names.jar', version:'1.0.0'}");
                             put(zip, "game/names/CaseProbe.txt", "case-ok");
                             put(zip, "game/names/with space.txt", "space-ok");
                             put(zip, "game/names/\u4e2d\u6587.txt", "\u4e2d\u6587-ok");
@@ -355,10 +344,10 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/p.txt"), "base");
                         Path low = caseRoot.resolve("mods/low");
-                        writeMod(low, "{id:'low', version:'1.0.0'}");
+                        writeMod(low, "{schemaVersion:3, id:'low', version:'1.0.0'}");
                         GauntletSupport.writeText(low.resolve("game/p.txt"), "low");
                         Path high = caseRoot.resolve("mods/high");
-                        writeMod(high, "{id:'high', version:'1.0.0'}");
+                        writeMod(high, "{schemaVersion:3, id:'high', version:'1.0.0'}");
                         GauntletSupport.writeText(high.resolve("game/p.txt"), "high");
                         OverlayEngine engine = engine(game, caseRoot.resolve("cache"),
                                 new OverlayEngine.Source("low", 0, low, false),
@@ -377,7 +366,7 @@ public final class GauntletCoreProbe {
                         GauntletSupport.writeText(game.resolve("game/patch.json"),
                                 "{A:[1,2], Obj:{X:1, Keep:true}, Remove:'bye', Tail:1}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/patch.json.patch.json"),
                                 "{ops:[{op:'set',path:'$.A[0]',value:9},"
                                         + "{op:'append',path:'$.A',value:3},"
@@ -407,7 +396,7 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/data.json"), "{A:1}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/data.json.patch.json"),
                                 "{ops:[{op:'set',path:'$.A',value:2},{op:'set',path:'$.Missing.X',value:3}]}");
                         OverlayEngine engine = engine(game, caseRoot.resolve("cache"),
@@ -426,7 +415,7 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/data.json"), "{A:{X:1}}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/data.json.patch.json"),
                                 "{target:'game/data.json',ops:[{op:'append',path:'$.A',value:2}]}");
                         OverlayEngine engine = engine(game, caseRoot.resolve("cache"),
@@ -447,7 +436,7 @@ public final class GauntletCoreProbe {
                         GauntletSupport.writeText(game.resolve("game/root.json"), "{B:2}");
                         GauntletSupport.writeText(game.resolve("game/rmroot.json"), "{C:3}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/null.json.patch.json"),
                                 "{ops:[{op:'set',path:'$.N',value:null}]}");
                         GauntletSupport.writeText(mod.resolve("patches/game/root.json.patch.json"),
@@ -479,7 +468,7 @@ public final class GauntletCoreProbe {
                         GauntletSupport.writeText(game.resolve("game/a.json"), "{A:[1,2]}");
                         GauntletSupport.writeText(game.resolve("game/neg.json"), "{A:[1,2]}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/a.json.patch.json"),
                                 "{ops:[{op:'set',path:'$.A[5]',value:9}]}");
                         GauntletSupport.writeText(mod.resolve("patches/game/neg.json.patch.json"),
@@ -506,7 +495,7 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/d.json"), "{A:1}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/d.json.patch.json"),
                                 "{target:'game/d.json',ops:[{op:'set',path:'$.B',value:1,value:2}]}");
                         OverlayEngine engine = engine(game, caseRoot.resolve("cache"),
@@ -532,7 +521,7 @@ public final class GauntletCoreProbe {
                         GauntletSupport.writeText(game.resolve("game/enc.json"),
                                 "\uFEFF{\"Name\":\"old\",\"Line\":1}\r\n");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/enc.json.patch.json"),
                                 "{\"ops\":[{\"op\":\"set\",\"path\":\"$.Name\",\"value\":\"\u65b0\u4e2d\u6587\"}]}");
                         OverlayEngine engine = engine(game, caseRoot.resolve("cache"),
@@ -552,7 +541,7 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/gbk.json"), "{Name:''}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         Charset gbk;
                         try {
                             gbk = Charset.forName("GBK");
@@ -585,7 +574,7 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/u.json"), "{A:1}");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("patches/game/u.json.patch.json"),
                                 "{ops:[{op:'frobnicate',path:'$.A',value:2},{op:'set',path:'$.B',value:3}]}");
                         OverlayEngine engine = engine(game, caseRoot.resolve("cache"),
@@ -611,12 +600,12 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/t.json"), "{Base:1}");
                         Path low = caseRoot.resolve("mods/low");
-                        writeMod(low, "{id:'low', version:'1.0.0'}");
+                        writeMod(low, "{schemaVersion:3, id:'low', version:'1.0.0'}");
                         GauntletSupport.writeText(low.resolve("game/t.json"), "{Low:true}");
                         GauntletSupport.writeText(low.resolve("patches/game/t.json.patch.json"),
                                 "{ops:[{op:'set',path:'$.LowPatch',value:true}]}");
                         Path high = caseRoot.resolve("mods/high");
-                        writeMod(high, "{id:'high', version:'1.0.0'}");
+                        writeMod(high, "{schemaVersion:3, id:'high', version:'1.0.0'}");
                         GauntletSupport.writeText(high.resolve("game/t.json"), "{High:true}");
                         OverlayEngine engine = engine(game, caseRoot.resolve("cache"),
                                 new OverlayEngine.Source("low", 0, low, false),
@@ -636,7 +625,7 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/base.txt"), "base");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("game/r.txt"), "v1");
                         OverlayEngine e1 = engine(game, caseRoot.resolve("cache"),
                                 new OverlayEngine.Source("p", 0, mod, false));
@@ -729,7 +718,7 @@ public final class GauntletCoreProbe {
                         Path game = caseRoot.resolve("game-root");
                         GauntletSupport.writeText(game.resolve("game/base.txt"), "base");
                         Path mod = caseRoot.resolve("mods/p");
-                        writeMod(mod, "{id:'p', version:'1.0.0'}");
+                        writeMod(mod, "{schemaVersion:3, id:'p', version:'1.0.0'}");
                         GauntletSupport.writeText(mod.resolve("game/s.txt"), "stable");
                         int iterations = Math.max(1, Math.min(settings.loops, 50));
                         for (int i = 0; i < iterations; i++) {
@@ -810,8 +799,8 @@ public final class GauntletCoreProbe {
                 new GauntletRunner.CaseBody() {
                     @Override public GauntletRunner.Outcome run() throws Exception {
                         Path home = fresh(root, "repeated-load");
-                        writeMod(home.resolve("a"), "{id:'mod.a', version:'1.0.0'}");
-                        writeMod(home.resolve("b"), "{id:'mod.b', version:'1.0.0', dependencies:{'mod.a':'*'}}");
+                        writeMod(home.resolve("a"), "{schemaVersion:3, id:'mod.a', version:'1.0.0'}");
+                        writeMod(home.resolve("b"), "{schemaVersion:3, id:'mod.b', version:'1.0.0', depends:{'mod.a':'*'}}");
                         ModResolution r1 = ModResolver.resolve(home, adapter(), ModConfig.defaults(), SheepLog.silent());
                         ModResolution r2 = ModResolver.resolve(home, adapter(), ModConfig.defaults(), SheepLog.silent());
                         boolean ok = ids(r1).equals(ids(r2)) && r1.errors.equals(r2.errors)
@@ -897,7 +886,7 @@ public final class GauntletCoreProbe {
 
     private static Adapter adapter() {
         return Adapter.fromJson("{adapterId:'test-adapter', gameVersion:'test-game', exeSha256:'deadbeef', "
-                + "loaderApi:'0.9.3', classHashes:{'a/b/C':'abc'}, hooks:[]}");
+                + "loaderApi:'" + Adapter.API_VERSION + "', classHashes:{'a/b/C':'abc'}, hooks:[]}");
     }
 
     private static Path fresh(Path root, String name) throws IOException {

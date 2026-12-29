@@ -370,14 +370,14 @@ public final class SheepRuntime {
     private void bootstrapMixins(Instrumentation inst) {
         boolean anyConfigs = false;
         for (ModManifest m : resolution.ordered) {
-            if (m.hasMixins()) {
+            if (m.hasMixins(false)) {
                 anyConfigs = true;
             }
         }
         try {
             MixinManager.bootstrap(inst, gameRoot);
             for (ModManifest m : resolution.ordered) {
-                for (String cfg : m.mixins) {
+                for (String cfg : m.activeMixins(false)) {
                     MixinManager.registerConfig(cfg);
                     log.info("Registered Mixin config " + cfg + " from " + m.id);
                 }
@@ -398,6 +398,8 @@ public final class SheepRuntime {
     }
 
     private void initMods() throws Exception {
+        // Register every active mod/context first so sheep.api (and other early mods)
+        // see the complete load order during onLoad (rules/scripts discovery).
         for (ModManifest m : resolution.ordered) {
             ModInfo info = new ModInfo(m.id, m.name, m.version, m.source, m.archive, m.rainfall);
             activeInfos.put(m.id, info);
@@ -405,25 +407,75 @@ public final class SheepRuntime {
             Map<String, byte[]> decrypted = resolution.entriesFor(m.id);
             LoaderContextImpl ctx = new LoaderContextImpl(this, m, info, loaderInfo, decrypted);
             contexts.put(m.id, ctx);
-            if (!m.hasEntrypoint()) {
+        }
+        java.util.Set<String> failed = new java.util.LinkedHashSet<String>();
+        for (ModManifest m : resolution.ordered) {
+            if (failed.contains(m.id)) {
                 continue;
             }
+            List<String> entryClasses = m.entrypointClasses(false);
+            if (entryClasses.isEmpty()) {
+                continue;
+            }
+            Map<String, byte[]> decrypted = resolution.entriesFor(m.id);
+            LoaderContextImpl ctx = contexts.get(m.id);
             try {
                 ClassLoader modLoader = decrypted == null
                         ? ClassLoader.getSystemClassLoader()
                         : new EncryptedJarClassLoader(m.id, decrypted, ClassLoader.getSystemClassLoader());
-                Class<?> cls = Class.forName(m.mainClass, true, modLoader);
-                if (!sheep.loader.api.ModInitializer.class.isAssignableFrom(cls)) {
-                    throw new IllegalStateException("entrypoint " + m.mainClass + " does not implement sheep.loader.api.ModInitializer");
+                for (String entryClass : entryClasses) {
+                    Class<?> cls = Class.forName(entryClass, true, modLoader);
+                    if (!sheep.loader.api.ModInitializer.class.isAssignableFrom(cls)) {
+                        throw new IllegalStateException("entrypoint " + entryClass + " does not implement sheep.loader.api.ModInitializer");
+                    }
+                    Constructor<?> ctor = cls.getDeclaredConstructor();
+                    ctor.setAccessible(true);
+                    sheep.loader.api.ModInitializer initializer = (sheep.loader.api.ModInitializer) ctor.newInstance();
+                    initializer.onLoad(ctx);
+                    log.info("Mod initializer finished: " + m.id + " " + m.version + " (" + entryClass + ")");
                 }
-                Constructor<?> ctor = cls.getDeclaredConstructor();
-                ctor.setAccessible(true);
-                sheep.loader.api.ModInitializer initializer = (sheep.loader.api.ModInitializer) ctor.newInstance();
-                initializer.onLoad(ctx);
-                log.info("Mod initializer finished: " + m.id + " " + m.version + " (" + m.mainClass + ")");
             } catch (Throwable t) {
-                log.error("Mod initializer failed: " + m.id + " (" + m.mainClass + ")", t);
-                throw new IllegalStateException("Mod initializer failed for " + m.id + ": " + t, t);
+                failed.add(m.id);
+                log.error("Mod initializer failed: " + m.id + " (" + entryClasses + ")", t);
+            }
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (ModManifest m : resolution.ordered) {
+                if (failed.contains(m.id)) {
+                    continue;
+                }
+                String failedDep = firstFailedDependency(m, failed);
+                if (failedDep != null) {
+                    failed.add(m.id);
+                    log.error("Mod disabled: dependency '" + failedDep + "' failed to initialize (" + m.id + ")");
+                    changed = true;
+                }
+            }
+        }
+        if (!failed.isEmpty()) {
+            for (String id : failed) {
+                activeInfos.remove(id);
+                contexts.remove(id);
+                removeActiveMod(id);
+            }
+        }
+    }
+
+    private static String firstFailedDependency(ModManifest m, java.util.Set<String> failed) {
+        for (String dep : m.dependencies.keySet()) {
+            if (failed.contains(dep)) {
+                return dep;
+            }
+        }
+        return null;
+    }
+
+    private void removeActiveMod(String id) {
+        for (int i = activeMods.size() - 1; i >= 0; i--) {
+            if (activeMods.get(i).id.equals(id)) {
+                activeMods.remove(i);
             }
         }
     }
@@ -479,11 +531,11 @@ public final class SheepRuntime {
                 sb.append(" -> ");
             }
             sb.append(m.id).append('@').append(m.version);
-            if (m.hasEntrypoint()) {
+            if (m.hasEntrypoint(false)) {
                 sb.append(" [init]");
             }
-            if (m.hasMixins()) {
-                sb.append(" [mixins=").append(m.mixins.size()).append(']');
+            if (m.hasMixins(false)) {
+                sb.append(" [mixins=").append(m.activeMixins(false).size()).append(']');
             }
             if (!m.hasCode()) {
                 sb.append(" [data]");

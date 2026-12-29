@@ -1,16 +1,16 @@
 # Sheep Gauntlet Android DEX 探针（0.1.0）
 
-`id: sheep.gauntlet.android`，`game: ["aoh3-android-*"]`，仅 Android 加载。手机上代码 Mod 必须是 DEX jar（`mod.json` + `classes.dex`），因此本模块先构建 JVM jar，再用 `sheep-loader-android` 的 `sheep-mobile-patcher.jar pack-mod` 转换。
+`id: sheep.gauntlet.android`，`schemaVersion: 3`、`environment: "android"`，仅 Android 加载。手机上代码 Mod 必须是 DEX jar（`mod.json` + `classes.dex`），因此本模块先构建 JVM jar，再用 `sheep-loader-android` 的 `sheep-mobile-patcher.jar pack-mod` 转换。
 
 ## 覆盖内容
 
 - 校验 Android 适配器 `aoh3-android-*`、`LoaderContext.readResource`、每 Mod 配置目录隔离/保存/读取/清理；
-- 共享 `RuleEngine` 规则加载（`rules/android_gauntlet.json` 在 `loaderReady`/`gameReady` 记录 `[GAUNTLET][PASS]`）；
-- 故意声明 `scripts/unsupported_probe.js`，验证 Android 无 Nashorn 时脚本被跳过/记录错误且 Mod 仍加载不崩溃（`android.scripts.skipped_gracefully`）；
+- 共享 `RuleEngine` 规则加载（`custom.sheep.rules` 声明的 `rules/android_gauntlet.json` 在 `loaderReady`/`gameReady` 记录 `[GAUNTLET][PASS]`）；
+- 故意在 `custom.sheep.scripts` 声明 `scripts/unsupported_probe.js`，验证 Android 无 Nashorn 时脚本被跳过/记录错误且 Mod 仍加载不崩溃（`android.scripts.skipped_gracefully`）；
 - 事件优先级/可取消事件对象、非法 Action 返回 failure、UI overlay/screen 注册表、`ctx.reloadData()`；
 - 隐藏非模态 UI 探针在首帧 createActor 验证默认 CJK 字体与中文/空 Label，追加 `android.ui.widgets` 并重写报告；
-- `android.resource.leading_slash` 探针暴露 Android 与 PC 相同的前导 `/` 资源路径问题（预期 FAIL）；
-- `negative-fixtures/mixin-rejected/`：Android 上带 `mixins` 的负向 fixture，手动复制到手机 mod 目录可验证解析器拒绝日志（`Mixin configs are not supported on Android (ART); remove "mixins" from mod.json`），不随主模块默认加载。
+- `android.resource.leading_slash` 验证前导 `/` 资源路径被拒绝（0.9.5 已修复，预期 PASS）；
+- `negative-fixtures/mixin-rejected/`：Android 上带生效 `mixins`（`environment: "android"`）的负向 fixture，手动复制到手机 mod 目录可验证解析器拒绝日志（`Mixin configs are not supported on Android (ART); remove "mixins" from mod.json`），不随主模块默认加载。
 
 ## 构建 / pack-mod
 

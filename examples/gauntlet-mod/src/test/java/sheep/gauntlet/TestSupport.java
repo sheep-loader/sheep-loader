@@ -60,7 +60,7 @@ final class TestSupport {
         } catch (Exception ignored) {
         }
         return new LoaderInfo() {
-            @Override public String loaderVersion() { return "0.9.3-test"; }
+            @Override public String loaderVersion() { return "0.9.5-test"; }
             @Override public String adapterId() { return "aoh3-win32-test"; }
             @Override public String gameVersion() { return "aoh3-win32-test"; }
             @Override public Path gameRoot() { return root.resolve("game"); }
@@ -113,10 +113,10 @@ final class TestSupport {
                 if (relativePath == null) {
                     throw new IllegalArgumentException("resource path is required");
                 }
-                String normalized = relativePath.replace('\\', '/');
-                while (normalized.startsWith("/")) {
-                    normalized = normalized.substring(1);
+                if (relativePath.startsWith("/") || relativePath.startsWith("\\")) {
+                    throw new IllegalArgumentException("resource path must be relative: " + relativePath);
                 }
+                String normalized = relativePath.replace('\\', '/');
                 if (normalized.isEmpty()) {
                     return null;
                 }

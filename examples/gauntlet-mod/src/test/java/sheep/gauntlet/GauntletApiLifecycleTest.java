@@ -57,7 +57,7 @@ class GauntletApiLifecycleTest {
             } catch (Exception ignored) {
             }
             this.info = new LoaderInfo() {
-                @Override public String loaderVersion() { return "0.9.3-test"; }
+                @Override public String loaderVersion() { return "0.9.5-test"; }
                 @Override public String adapterId() { return "aoh3-win32-test"; }
                 @Override public String gameVersion() { return "aoh3-win32-test"; }
                 @Override public Path gameRoot() { return gameRoot; }
@@ -110,7 +110,7 @@ class GauntletApiLifecycleTest {
     void repeatedInitMainThreadDispatchExceptionRemovalAndShutdown() throws Exception {
         TestSupport.CaptureLogger apiLog = new TestSupport.CaptureLogger(false);
         TestSupport.CaptureLogger runnerLog = new TestSupport.CaptureLogger(true);
-        ModInfo apiMod = new ModInfo("sheep.api", "Sheep API", "0.9.3", tmp.resolve("api-src"), false);
+        ModInfo apiMod = new ModInfo("sheep.api", "Sheep API", "0.9.5", tmp.resolve("api-src"), false);
         QueueContext ctx1 = new QueueContext(apiMod, apiLog, tmp.resolve("one"));
         QueueContext ctx2 = new QueueContext(apiMod, apiLog, tmp.resolve("two"));
         ModConfig cfg = ModConfig.load(tmp.resolve("gauntlet-test-settings.json"));

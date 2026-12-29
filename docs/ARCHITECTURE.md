@@ -1,4 +1,4 @@
-# 实现范围与架构（0.9.4）
+# 实现范围与架构（0.9.5）
 
 本文记录加载器与 API 的技术实现范围、平台边界和已知限制。API 具体签名见 [API.md](API.md)，格式规范见 [MOD_FORMAT.md](MOD_FORMAT.md)、[PATCH_FORMAT.md](PATCH_FORMAT.md)、[LANGUAGE_FORMAT.md](LANGUAGE_FORMAT.md)。
 
@@ -10,8 +10,8 @@
 - 统一系统类加载：Agent 启动时用 `Instrumentation.appendToSystemClassLoaderSearch` 追加代码 mod jar；`sheep-agent.jar` 本身不再打包 Mixin/ASM，`.sheep/lib/` 下的 `sponge-mixin-0.15.5.jar`、`asm*-9.6.jar` 由 Agent 启动时追加。
 - Mixin 子系统：自定义 `SheepMixinService`（`IClassProvider`/`IClassBytecodeProvider`/`IClassTracker`/`ITransformerProvider`）、`SheepGlobalPropertyService`、`SheepMixinServiceBootstrap`；`MixinBootstrap.init()` → 注册 `mod.json` 的 `mixins` 配置 → 推进 INIT/DEFAULT 阶段。
 - 复合 `SheepTransformer`：类加载时先执行加载器核心 ASM Hook（文件覆盖、生命周期、Steam 兼容），再把结果交给 Mixin Transformer；出现 Mixin 异常时记录并在 `GameReady` 中止带 mod 启动，避免“看似加载实际未注入”。
-- `mod.json` 新增 `mixins`（字符串或数组，配置必须位于代码 jar 根部）；`schema: 2`；`game` 支持精确值、`*`、前缀通配符（如 `aoh3-win32-*`）。
-- 解析阶段校验：Mixin 配置资源存在、入口类存在（有入口时）、禁止 `sheep/loader/**` 和（除 `sheep.api` 外的）`sheep/api/**`、重复类冲突；代码 mod 初始化失败会中止启动并输出明确日志。
+- `mod.json` 使用 Fabric 风格 **`schemaVersion: 3`**：`custom.sheep` 保存 sheep 专属字段；`environment` 仅筛选 `*` / `pc` / `android`（不再按游戏构建版本过滤，适配器只用于 Hook 选择/字节码适配）；`entrypoints` 支持字符串或 `{value, adapter}` 数组并按 `main` + 平台键执行；`mixins` 支持字符串/数组/`{config, environment}`；依赖字段为 `depends`/`recommends`/`suggests`/`breaks`/`conflicts`/`provides`；`jars` 支持 PC 嵌套 JAR。旧 `schema: 2` 清单被明确拒绝并提示迁移。
+- 解析阶段校验：Mixin 配置资源存在（仅生效环境）、入口类存在（`main` + 平台键）、禁止 `sheep/loader/**` 和（除 `sheep.api` 外的）`sheep/api/**`、嵌套 JAR 与 `embeddedCode` 校验、重复类冲突；`ModInitializer` 初始化失败会记录错误并移除该 Mod 及依赖者，其他 Mod 继续加载。
 - 数据/资源覆盖层：**全部游戏相对路径可修改**（0.5.1 起不再限制顶层目录；除 `sheep-mod/**`、`.sheep/**` 外，包括 `settings/`、`saves/`、`statistics/`、`jre/`、`aoh3.exe` 与根目录文件）、整文件覆盖、宽松 JSON 补丁（`set/remove/merge/append`）、目录合并、JAR/目录 mod、依赖/排序/禁用；目录 mod 的 `mod.json`/`lib/`/`patches/`/`lang/` 与 JAR 的 `META-INF/`/`lib/`/`*.class` 不会被当作覆盖内容。详情见 [PATCH_FORMAT.md](PATCH_FORMAT.md)。
 - **语言覆盖**：mod 的 `lang/<语言代码>.properties`（如 `lang/cn_sp.properties`、`lang/default.properties`）按 key 合并到 `game/languages/Bundle*.properties`，无需复制整份语言文件；支持 `civilizations/`、`loading/` 子 bundle、多 mod 按顺序叠加、覆盖已有 key 与追加新 key、保留原版注释/续行/CRLF 风格。详情见 [LANGUAGE_FORMAT.md](LANGUAGE_FORMAT.md)。
 - 核心 Steam 兼容：Steam 客户端未运行（Wine 常见）或原生库失败时自动置 `SteamManager.initSteam=false` 并跳过原生 Steam/Workshop 初始化；Steam 运行时仍使用原逻辑。可用 `SHEEP_DISABLE_STEAM=1` 或 `-Dsheep.disableSteam=true` 强制关闭。
@@ -53,13 +53,13 @@
 
 ---
 
-## 3. 已知限制（0.9.4）
+## 3. 已知限制（0.9.5）
 
 - 事件系统已覆盖生命周期、时间/经济、外交、建造、招兵、移动、军队、省份归属/控制、科技、贷款、战斗起止、围城状态/进度、法案、事件决策；更细的战斗内部过程、AI 决策和事件选项结果尚需额外 Hook/适配。
 - 自定义 UI 未设置 `UiTheme.fontPath` 时默认加载游戏自带 CJK 字体（`game/fonts/NotoSansCJKkr-Regular.otf`，回退 `DOSGothic.ttf`），中文可正常显示；也可用 `ui.theme().useDefaultCjkFont(26)` / `useFont(path, size)` 指定其他字体或字号。0.9.3 的字体渲染与新增 UI 交互已纳入作者及多名测试者的长时间实机验证；更细的分辨率/界面组合仍可按 [TESTING.md](TESTING.md) 清单回归。
 - 原版 UI 桥接仍是反射适配：`NativeMenu.add/remove` 等直接修改列表，应通过 `NativeUi.enqueue` 在主线程帧边界执行；`ScreenIds` 已映射 Steam 全部 165 个视图字段，旧 2024 构建缺失的新字段运行时会自动忽略。
 - 核心 Hook 与 `Actions` 依赖游戏方法签名/字段反射；0.9.3 新增功能（自测/恢复、热重载、声明式规则、沙箱、便携启动、安装/签名工具、手机 GUI）已由作者本人与多名受邀测试者完成长时间实机测试（未发现问题）；若特定环境某项失败应查看 `latest.log` 的 Hook/监听器错误，并用安全模式或 `SHEEP_DISABLE_MODS` 隔离。`GameContractTest` 会在构建期检查三个支持构建的反射目标。
-- Mixin/入口类初始化失败会中止带 mod 启动（有意设计，避免 Mixin 半应用）；数据/解析级错误仍按 mod 隔离禁用。
+- Mixin 子系统启动或字节码变换异常会中止带 Mod 启动（有意设计，避免 Mixin 半应用）；清单/解析级错误按 Mod 隔离禁用，`ModInitializer` 异常会移除该 Mod 及依赖它的 Mod，其他 Mod 继续。
 - 已内置 2024-10-21 / 2024-10-25（`aoh3.exe`）与 2026-12-19 Steam `game.jar` 三个精确适配器；其他新版可用 `gen-adapter` 自动适配。Mixin 直接依赖游戏内部类名/方法，游戏更新后若签名变化需重新适配。
 - 热重载仅覆盖数据/语言 overlay、脚本与声明式规则；Java 类字节码与 Mixin 热替换仍需重启游戏。
 - `install-mod`/`registry-install` 仅做单包安装与 optional sha256 校验，不自动解析依赖树；`import-workshop` 只导入含 sheep `mod.json` 的 Workshop 项，官方 `mod.txt` 项由游戏/Steam 原生管理。
