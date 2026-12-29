@@ -1,6 +1,7 @@
 # Changelog
 
-## 未发布 — 工程化与加密 Mod 支持
+## 0.9.4 — 工程化与加密 Mod 支持
+- **版本同步**：版本号同步到 **0.9.4**（`pom.xml`、加载器/API/安装器常量、`Adapter.VERSION_CODE = 904`、适配器 `loaderApi`、示例、当前版本文档、打包脚本与函数表站点）；新增 `examples/gauntlet-*` 雷区测试 Mod，覆盖边界/负向/重载与平台差异探针。
 - **加密 Mod（`sheep-crypt-v1`）**：新增 `encryptedArchive` 外层声明与加载器解析前解密流程；配套独立工程 `sheep-crypto`（`sheep-crypto-core.jar/.dex`、`sheep-crypto-pc.jar`、`sheep-crypto-android.jar`、`sheep-encrypt.jar`、`sheep-crypto-server.jar`）。归档使用 ZIP STORE 纯归档并对每个文件独立 AES-256-GCM 加密，真实路径隐藏在加密清单中；`game/` 资源、`patches/`、`lang/` 和 `ctx.readResource` 均通过解密条目加载，PC 使用内存 ClassLoader，Android 使用 `InMemoryDexClassLoader`。新增 `ModResolution.decryptedEntries`、`OverlayEngine` 虚拟条目源、`LoaderContextImpl` 解密资源读取，以及解密/overlay/错误路径测试。密钥通过服务端 token 校验 + ECDH/HKDF 包装随机 DEK 下发，支持 `serverUrl`/`clientToken`/`expectedServerToken`；第一版不支持加密 Mixin/embeddedCode/android-permissions。
 - **加密 Mod 双密钥模式**：`encryptedArchive` 新增 `keyMode: "offline" | "server"`；离线模式用解密 Mod 内置离线公钥包装随机 DEK（`wrappedKey`/`ephemeralPublicKey`/`keySalt`），无需联网/不绑设备；服务器模式仍为制作组可选；两种模式共用同一套 `ArchiveCrypto` 解密核心。`sheep-crypto` 增加 `keygen` 与离线密钥包装/解包测试。
 - **保护与签名增强**：加密 Mod 的解密资源改为纯内存 overlay 文件句柄，不再写入 `.sheep/cache/overlay` 明文；加载器自动验证可选的 `<mod>.sheep.sig` 签名（有效的记录作者与公钥指纹，篡改的禁用并报 `signature invalid`，未签名 Mod 仍可加载）；新增 `author` 字段；`sheep-crypto` 全部产物使用 R8 混淆去调试信息（仅保留反射入口），并增加 `loader-api-stub` 编译期接口模块与 CI/Maven Wrapper。

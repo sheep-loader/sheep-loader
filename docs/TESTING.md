@@ -51,7 +51,7 @@ python3 scripts/generate-api-html.py --check
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有 SAFE MODE），成功 ready 后 marker 被删除。
 - [ ] 游戏内 Mod Manager：Up/Dn 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 latest.log；Self-Test 生成 `selftest-report.json` 且全部通过；Reload Data/Reload Scripts 后日志出现 reload 记录。
-- [ ] `version` / `status` 显示 `versionCode 903`；`state.json` 含 `"versionCode": 903`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
+- [ ] `version` / `status` 显示 `versionCode 904`；`state.json` 含 `"versionCode": 904`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 mod 文件后 `verify-mod` 失败。
