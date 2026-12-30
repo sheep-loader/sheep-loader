@@ -73,6 +73,17 @@ python3 scripts/generate-api-html.py --check
 - [ ] UFMS 预留：注册测试命令 `ping` 并 `dispatch("/ping")` 返回回复；拦截器可消费命令；`Ufms.time().advanceTurns` 在无 provider 时返回 unsupported；`capture` 返回元数据，`restore` 默认 unsupported；安装测试 `UfmsProvider` 后恢复/时间/参与者接口走 provider。
 - [ ] `version`/`status` 显示 `0.9.6` 与 `versionCode 906`；`site/sheep-api/index.html` 与 `api-contract.json` 版本为 0.9.6。
 
+## 2.9 原生结算 Hook 事件目录预检（0.9.6 追加，版本号不变）
+
+- [ ] `SheepApi.settlementCatalog()` 返回 30 个目录项，覆盖 ECONOMY/FINANCE/RESEARCH/CONSTRUCTION/ARMY_ARRIVAL/CASUALTY/COUNTRY_ELIMINATED/SURRENDER/VICTORY_DEFEAT 9 类，每项 `selector()` 可在真实构建中命中（PC 离线契约测试 `NativeSettlementProbeTest`）。
+- [ ] PC 启动日志包含 `Registered native settlement hook catalog (30 entries)`；`GameThread`/`Civilization` 月度结算触发 `EconomySettlementEvent`/`FinanceSettlementEvent`/`ResearchSettlementEvent`，`GameThread_Turns`/`Province` 建设推进触发 `ConstructionSettlementEvent`。
+- [ ] 军队到达省份触发 `ArmyArrivalEvent`（armyKey/from/to/civId 合理）；战斗结束触发 `CasualtyEvent`（攻击/防守伤亡、被击溃军队列表）；军队被摧毁事件 before 带 civId/regiments、after 保留捕获值；`War.addCasualties` 触发 WAR_TALLY。
+- [ ] `Game.removeCivilization` 触发 `CountryEliminatedEvent`（before 带文明名称/省份数/首都，after 保留捕获值）；`DiplomacyManager.updateAfterRemoveCiv` 触发 `DIPLOMACY_CLEANUP`。
+- [ ] `DiplomacyManager.surrenderWar` before 触发 `SurrenderEvent`，监听器 `cancel()` 后投降被跳过且返回 false、无 after；不取消时 after 的 `accepted()` 与原生返回值一致。
+- [ ] `GameThread.checkGameOver` 触发 `VictoryDefeatEvent`：玩家省份为 0 时 `outcome=DEFEAT`，`gameLostScreen` 在画面切到 `GAME_LOST` 后为 true；唯一存活文明且玩家有省份时 `victory=true`（启发式）。
+- [ ] 脚本/规则可用 `economysettlement`/`financesettlement`/`researchsettlement`/`constructionsettlement`/`armyarrival`/`casualty`/`countryeliminated`/`surrender`/`victorydefeat` 订阅；`surrender` 的规则 `cancel: true` 能阻止投降。
+- [ ] Android 重新执行 `patch <apk> -o <out.apk>` 时 notes 列出结算目录 wrapper 的 `generic hook wrapped` 或可选跳过项；生成的 APK 在月度结算/战斗/投降/胜负场景触发对应事件（可用测试 Mod 或日志验证）。
+
 ## 2.7 0.9.5 schemaVersion 3 与 Gauntlet 修复预检
 
 - [ ] `check-mod` 对旧 `schema: 2` 清单给出 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3`；旧 `loaderApi`/`game`/`dependencies` 清单无法加载。
@@ -191,6 +202,7 @@ python3 scripts/generate-api-html.py --check
 - 0.9.3 修复验证：Maven 65 个测试全部通过；覆盖 UI 输入链修复、CJK 字体默认加载、分辨率提示、8218 文案/关闭逻辑、`GameReady` 自动触发集成测试，宣战 `NoSuchMethodError` 修复（`HookTransformerTest` 校验转换后字节码里所有 `SheepHooks` 静态调用签名），以及 `versionCode`（903）数值比较与 `0.9.114514 < 0.10.1` 的 SemVer 回归测试；已重新打包 0.9.3 并同步到两个工作区游戏目录。
 - 0.9.3 实机验证（2026-12-28 记录）：项目作者本人与多名受邀测试者完成长时间实机测试，覆盖 PC 启动/运行，未发现问题；此前“待手动验收/待真机验证”状态已更新（见 [PLATFORMS.md](PLATFORMS.md)）。逐项交互仍可按上方清单继续回归。
 - 0.9.5 验证：`./mvnw -B clean test` 全量通过（含 schemaVersion 3、依赖/冲突/嵌套 JAR 与 gauntlet 回归）；`bash scripts/package.sh` 生成 `release/sheep-loader-0.9.5` 及 zip/sha256 并通过 `verify-release.py`；`scripts/generate-api-html.py --check` 通过；`sheep-crypto` 工程 `clean test`、R8 构建与 `schemaVersion: 3` 清单检查通过。
+- 0.9.6 原生结算 Hook 追加验证（版本号保持 0.9.6）：PC `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项、`NativeSettlementProbeTest` 校验 30 个目录入口全部存在于 Steam `game.jar`）；Android `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项、`GenericSmaliPatcherTest` 含目录 30 个可选 selector 解析/去重与缺失跳过，`ApkPatcherIntegrationTest` 仍因无 `-Dsheep.test.apk` 跳过 1 项）；双端 `scripts/generate-api-html.py --check` 通过；未升级版本号、未创建新 tag/Release。
 - 0.9.6 验证：PC `./mvnw -B clean test` 全量通过（新增 MethodHooks/GenericMethodHookTransformer/GameObject/SaveData/SaveFailureEvent/UiInput/EditorData/UfmsReserved 测试，`HookTransformerTest` 对 `Save_1` 新异常路径字节码校验通过，`GameContractTest` 对 2024 旧构建缺少 `MapCamera` 安全跳过、Steam 构建完整校验）；Android `./mvnw -B clean test` 全量通过（含 `GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`ApkIndexerTest`、`MobileMethodHookTest`、UI/存档/编辑器/UFMS 测试；`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；双端 `scripts/package.sh` 生成 `release/sheep-loader-0.9.6` / `release/sheep-loader-android-0.9.6` 并通过 `verify-release.py`，Android 运行时 DEX 重建为 498140 字节；双端 `scripts/generate-api-html.py --check` 通过；`sheep-crypto` `./mvnw -B test` 通过；`sheep-installer version` 输出 `0.9.6 (versionCode 906, API 0.9.6)`、`check-mod` 示例 JAR、patcher `pack-mod` 冒烟通过。真实 Android APK 通用 Hook 改包/索引端到端测试仍待提供 `-Dsheep.test.apk`。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 

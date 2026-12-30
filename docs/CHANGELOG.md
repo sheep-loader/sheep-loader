@@ -14,6 +14,13 @@
 - **文档与测试**：更新 API/API_COOKBOOK/MOBILE/PLATFORMS/TESTING 等文档与生成站点；新增 `MethodHooksTest`、`GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`MobileMethodHookTest`、`ApkIndexerTest`、`GameObjectTest`、`SaveDataTest`、`SaveFailureEventTest`、`UiInputTest`、`EditorDataTest`、`UfmsReservedTest` 等；`GameContractTest` 增加地图/编辑器真实签名校验（旧构建缺少 `MapCamera` 时跳过该段）。
 - **版本同步**：版本号同步到 **0.9.6**（`pom.xml`、`Adapter.VERSION_CODE = 906`、加载器/API/安装器常量、适配器 `loaderApi`、示例、打包脚本与函数表站点）；不移动既有 `v0.9.5` tag/Release，已冻结 Java API 只做加法。
 
+### 0.9.6 追加 — 原生结算 Hook 事件目录（版本号不变）
+- 新增 `SettlementHookCatalog`（`sheep.loader.hook`）、`SettlementHooks`、`SettlementCatalog` 与 9 类类型化事件：`EconomySettlementEvent`、`FinanceSettlementEvent`、`ResearchSettlementEvent`、`ConstructionSettlementEvent`、`ArmyArrivalEvent`、`CasualtyEvent`、`CountryEliminatedEvent`、`SurrenderEvent`、`VictoryDefeatEvent`；共映射 30 个原生方法入口（经济/财政、科研、建设、军队到达、伤亡、灭国、投降、胜负）。
+- 通过 `MethodHooks` 在 PC 启动时自动生成 ASM wrapper、Android 改包时自动生成可选 smali wrapper；`SheepApiRuntime` 启动时注册目录并把 before/after 调用转发为类型化事件与 `GameHookEvent`；`Hooks` 增加 `SETTLEMENT_*_BEFORE/AFTER` 常量。
+- `SurrenderEvent` 在 before 阶段可取消（跳过 `DiplomacyManager.surrenderWar` 并返回 `false`）；`CasualtyEvent` 覆盖战斗伤亡/军队摧毁/战争统计；`CountryEliminatedEvent` 涵盖 `Game.removeCivilization` 与外交清理；`VictoryDefeatEvent` 读取玩家失败判定、存活文明数与 `GAME_LOST` 画面。
+- Android `ApkPatcher` 自动附加目录内 30 个可选 generic wrapper，缺失入口跳过并写入 notes，不再要求改 Loader Java 代码；脚本/规则新增 `economysettlement`、`financesettlement`、`researchsettlement`、`constructionsettlement`、`armyarrival`、`casualty`、`countryeliminated`、`surrender`、`victorydefeat` 事件名；函数表站点与 API/API_COOKBOOK/MOBILE/PLATFORMS 文档同步。
+- 本追加未修改版本号（仍为 0.9.6 / versionCode 906），未创建新 tag 或 GitHub Release。
+
 ## 0.9.5 — Fabric 风格 schemaVersion 3 与 Gauntlet 修复
 - **Mod 格式升级（硬切 `schemaVersion: 3`）**：`mod.json` 采用 Fabric 风格顶层字段：`schemaVersion`、`id`、`version`、`name`、`description`、`authors`、`contributors`、`contact`、`license`、`icon`、`environment`、`entrypoints`、`mixins`、`depends`、`recommends`、`suggests`、`breaks`、`conflicts`、`provides`、`jars`、`custom`。旧 `schema: 2`（含 `loaderApi`/`game`/`dependencies` 顶层字段）不再兼容，解析器返回明确的 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3` 迁移错误；未知顶层字段记录 warning 忽略。Mod id 仍允许点号（兼容 `sheep.api`/`sheep.crypto` 等），保留 `sheeploader` 为加载器虚拟 Mod id。
 - **移除游戏构建版本限制**：删除 `game`/`gameVersions`/`gameMatches` 筛选；平台筛选改用 `environment: "*" | "pc" | "android"`，适配器只用于 Hook 选择/字节码适配。`entrypoints` 支持字符串或 `{value, adapter}` 对象数组（当前仅 `default` 适配器），运行时按 `main` 再按当前平台键（`pc`/`android`）依次执行全部入口类。`mixins` 支持字符串/数组/`{config, environment}` 对象；PC 只注册 `pc`/`*` 配置，Android 遇到生效 Mixin 配置继续按原规则拒绝。
