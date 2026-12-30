@@ -1,3 +1,5 @@
+[中文](SCRIPTING.md) | [English](SCRIPTING.en.md)
+
 # Sheep 脚本 Mod（JavaScript，0.9.6）
 
 不想写 Java 也可以做代码 mod：脚本 mod 是普通的数据 mod（文件夹或 `.jar`），在 `mod.json` 的 `custom.sheep.scripts` 中声明一个或多个 JS 文件，通过游戏自带 JRE 8 中的 Nashorn 引擎运行，无需编译。
@@ -73,9 +75,9 @@ my-script-mod/
 
 ## 3. 支持的事件名
 
-`loaderReady`、`gameReady`、`frame`、`shutdown`、`dateChanged`、`monthChanged`、`yearChanged`、`turnStart`、`turnEnd`、`economyIncome`、`saveGame`、`loadGame`、`menuOpen`、`menuClose`、`screenOpen`、`screenClose`、`nativeScreenChanged`、`nativeClick`、`nativeRightClick`、`nativeHover`、`warDeclare`、`warDeclared`、`peaceMade`、`diplomacyAction`、`buildingQueue`、`buildingQueued`、`buildingCompleted`、`buildingCanceled`、`buildingDestroyed`、`recruit`、`recruitQueued`、`armyMove`、`armyMoveOrdered`、`provinceOwnerChange`、`provinceControllerChanged`、`technologyResearched`、`researchChanged`、`loanTaken`、`loanRepaid`、`battleStarted`、`battleEnded`、`battleCreated`、`battleUpdate`、`siegeStatus`、`siegeProgress`、`lawAdopted`、`eventDecision`、`eventTrigger`、`eventOutcome`、`aiUpdate`、`aiDecision`、`peaceTreaty`、`scenarioLoaded`、`newGameStarted`、`saveLoaded`、`gameHook`。
+`loaderReady`、`gameReady`、`frame`、`shutdown`、`dateChanged`、`monthChanged`、`yearChanged`、`turnStart`、`turnEnd`、`economyIncome`、`saveGame`、`loadGame`、`menuOpen`、`menuClose`、`screenOpen`、`screenClose`、`nativeScreenChanged`、`nativeClick`、`nativeRightClick`、`nativeHover`、`warDeclare`、`warDeclared`、`peaceMade`、`diplomacyAction`、`buildingQueue`、`buildingQueued`、`buildingCompleted`、`buildingCanceled`、`buildingDestroyed`、`recruit`、`recruitQueued`、`armyMove`、`armyMoveOrdered`、`provinceOwnerChange`、`provinceControllerChanged`、`technologyResearched`、`researchChanged`、`loanTaken`、`loanRepaid`、`battleStarted`、`battleEnded`、`battleCreated`、`battleUpdate`、`siegeStatus`、`siegeProgress`、`lawAdopted`、`eventDecision`、`eventTrigger`、`eventOutcome`、`aiUpdate`、`aiDecision`、`peaceTreaty`、`scenarioLoaded`、`newGameStarted`、`saveLoaded`、`gameHook`、`economysettlement`、`financesettlement`、`researchsettlement`、`constructionsettlement`、`armyarrival`、`casualty`、`countryeliminated`、`surrender`、`victorydefeat`。
 
-可取消事件（`warDeclare`、`buildingQueue`、`recruit`、`armyMove`、`provinceOwnerChange`、`nativeClick`、`nativeRightClick`、`aiDecision`、`peaceTreaty`、`eventOutcome`）在回调里调用 `e.cancel()` 即阻止对应游戏动作。
+可取消事件（`warDeclare`、`buildingQueue`、`recruit`、`armyMove`、`provinceOwnerChange`、`nativeClick`、`nativeRightClick`、`aiDecision`、`peaceTreaty`、`eventOutcome`、`surrender`）在回调里调用 `e.cancel()` 即阻止对应游戏动作。
 
 ## 4. 示例
 

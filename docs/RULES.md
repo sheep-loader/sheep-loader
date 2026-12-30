@@ -1,3 +1,5 @@
+[中文](RULES.md) | [English](RULES.en.md)
+
 # Sheep 声明式规则（JSON，0.9.6）
 
 不想写 Java 或 JavaScript 也可以用 JSON 规则做玩法修改：规则 mod 是普通数据 mod，在 `mod.json` 中声明 `rules`，`sheep-api` 复用事件总线，在 `LoaderReadyEvent` 之前注册监听器。
@@ -59,7 +61,7 @@
 | 字段 | 说明 |
 |---|---|
 | `id` | 规则名（日志用） |
-| `on` | 事件名，与 [SCRIPTING.md](SCRIPTING.md) 中的事件名一致（不区分大小写），例如 `turnStart`、`warDeclare`、`buildingQueue`、`battleCreated`、`aiDecision`、`peaceTreaty` |
+| `on` | 事件名，与 [脚本 Mod 文档](SCRIPTING.md) 中的事件名一致（不区分大小写），例如 `turnStart`、`warDeclare`、`buildingQueue`、`battleCreated`、`aiDecision`、`peaceTreaty` |
 | `when` | 可选，事件对象字段条件；所有字段都必须匹配。字段通过事件的 getter（如 `civId()`）或同名字段反射读取 |
 | `chance` | 可选，0–1 概率（默认 1.0） |
 | `cancel` | 可选，`true` 时若事件实现 `Cancellable` 则调用 `cancel()` 阻止游戏动作（仅对可取消事件有效） |
@@ -83,7 +85,7 @@
 
 ## 3. 支持的动作
 
-所有游戏动作通过 `SheepApi.actions()` 执行（主线程、返回 `ActionResult`，失败会写 warn 日志）：
+所有游戏动作通过 `SheepApi.actions()` 执行（主线程、返回 `ActionResult`，失败会写警告日志）：
 
 - 日志/UI：`log`、`warn`、`toast`（参数 `message`）
 - 经济：`addGold` / `setGold` / `addManpower`（`civ`, `amount`）
@@ -91,7 +93,7 @@
 - 外交：`declareWar`（`attacker`, `defender`）、`makePeace`（`warKey`）、`addAlliance`/`removeAlliance`/`addTruce`/`removeTruce`/`addNonAggressionPact`/`addMilitaryAccess`/`addGuarantee`（`civA`, `civB`）、`addVassal`（`lord`, `vassal`）、`setRelation`（`civA`, `civB`, `value`）
 - 科技/贷款/厌战/时间：`setActiveResearch`（`civ`, `tech`）、`takeLoan`（`civ`）、`repayLoan`（`civ`, `index`）、`setWarWeariness`（`civ`, `value`）、`setGameSpeed`（`value`）、`advanceDays`（`days`）、`pauseGame`、`resumeGame`
 
-未知动作会记录 warning 并跳过。
+未知动作会记录警告并跳过。
 
 ## 4. 示例：取消玩家向某标签宣战
 
@@ -111,7 +113,7 @@
 }
 ```
 
-> 限制：条件值占位符仅支持 `$player` 与 `$event.*` 的精确字段比较；更复杂的逻辑请使用 JavaScript 脚本 mod（`docs/SCRIPTING.md`）或 Java API。
+> 限制：条件值占位符仅支持 `$player` 与 `$event.*` 的精确字段比较；更复杂的逻辑请使用 JavaScript 脚本 mod（[脚本 Mod 文档](SCRIPTING.md)）或 Java API。
 
 ## 5. 调试与热重载
 

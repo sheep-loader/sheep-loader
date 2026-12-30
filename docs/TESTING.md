@@ -1,3 +1,5 @@
+[中文](TESTING.md) | [English](TESTING.en.md)
+
 # Sheep Loader 1.0 验收清单（手动）
 
 自动测试只能证明静态/离线逻辑正确；本清单用于 1.0 发布前的实机验收。**不要自动启动游戏**，由测试者手动执行并记录结果。
@@ -151,7 +153,7 @@ python3 scripts/generate-api-html.py --check
 - [ ] 手动把 `sheep-mod` 中的 `sheep-api.jar` 删除后（或在未安装目录）运行 `report`，报告仍能生成且明确说明缺失状态。
 - [ ] `check-mod`、`dump-overlay`、`explain-path` 对用户 mod 仍正常。
 - [ ] 手机端独立 GUI：`java -jar sheep-mobile-patcher.jar gui`（或 JAR 双击无参数）打开窗口，可选择 APK/输出/keystore，执行兼容性检查、改包并签名、`pack-mod` 转换；原 APK 不被修改。
-- [ ] `new-mod`、`keygen`、`sign-mod`、`verify-mod`、`install-mod`、`registry-install`、`import-workshop` CLI 按 [USAGE.md](USAGE.md) 示例运行通过。
+- [ ] `new-mod`、`keygen`、`sign-mod`、`verify-mod`、`install-mod`、`registry-install`、`import-workshop` CLI 按 [使用指南](USAGE.md) 示例运行通过。
 
 ## 4. 手机端验收（手机端随 1.0 发布时必做）
 
@@ -200,11 +202,8 @@ python3 scripts/generate-api-html.py --check
 - 0.9.1 版本同步验证：Maven 58 个测试全部通过；加载器/API/安装器/适配器/示例/文档/函数表站点版本号统一为 0.9.1；未重新打发布包。
 - 0.9.2 彩蛋验证：Maven 61 个测试全部通过；新增 `name="8218"` + `rainfall=true` 元数据解析、触发条件匹配和 8218 模态窗口 overlay 测试；版本号统一为 0.9.2；未重新打发布包。
 - 0.9.3 修复验证：Maven 65 个测试全部通过；覆盖 UI 输入链修复、CJK 字体默认加载、分辨率提示、8218 文案/关闭逻辑、`GameReady` 自动触发集成测试，宣战 `NoSuchMethodError` 修复（`HookTransformerTest` 校验转换后字节码里所有 `SheepHooks` 静态调用签名），以及 `versionCode`（903）数值比较与 `0.9.114514 < 0.10.1` 的 SemVer 回归测试；已重新打包 0.9.3 并同步到两个工作区游戏目录。
-- 0.9.3 实机验证（2026-12-28 记录）：项目作者本人与多名受邀测试者完成长时间实机测试，覆盖 PC 启动/运行，未发现问题；此前“待手动验收/待真机验证”状态已更新（见 [PLATFORMS.md](PLATFORMS.md)）。逐项交互仍可按上方清单继续回归。
+- 0.9.3 实机验证（2026-12-28 记录）：项目作者本人与多名受邀测试者完成长时间实机测试，覆盖 PC 启动/运行，未发现问题；此前“待手动验收/待真机验证”状态已更新（见 [平台能力矩阵](PLATFORMS.md)）。逐项交互仍可按上方清单继续回归。
 - 0.9.5 验证：`./mvnw -B clean test` 全量通过（含 schemaVersion 3、依赖/冲突/嵌套 JAR 与 gauntlet 回归）；`bash scripts/package.sh` 生成 `release/sheep-loader-0.9.5` 及 zip/sha256 并通过 `verify-release.py`；`scripts/generate-api-html.py --check` 通过；`sheep-crypto` 工程 `clean test`、R8 构建与 `schemaVersion: 3` 清单检查通过。
 - 0.9.6 原生结算 Hook 追加验证（版本号保持 0.9.6）：PC `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项、`NativeSettlementProbeTest` 校验 30 个目录入口全部存在于 Steam `game.jar`）；Android `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项、`GenericSmaliPatcherTest` 含目录 30 个可选 selector 解析/去重与缺失跳过，`ApkPatcherIntegrationTest` 仍因无 `-Dsheep.test.apk` 跳过 1 项）；双端 `scripts/generate-api-html.py --check` 通过；未升级版本号、未创建新 tag/Release。
 - 0.9.6 验证：PC `./mvnw -B clean test` 全量通过（新增 MethodHooks/GenericMethodHookTransformer/GameObject/SaveData/SaveFailureEvent/UiInput/EditorData/UfmsReserved 测试，`HookTransformerTest` 对 `Save_1` 新异常路径字节码校验通过，`GameContractTest` 对 2024 旧构建缺少 `MapCamera` 安全跳过、Steam 构建完整校验）；Android `./mvnw -B clean test` 全量通过（含 `GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`ApkIndexerTest`、`MobileMethodHookTest`、UI/存档/编辑器/UFMS 测试；`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；双端 `scripts/package.sh` 生成 `release/sheep-loader-0.9.6` / `release/sheep-loader-android-0.9.6` 并通过 `verify-release.py`，Android 运行时 DEX 重建为 498140 字节；双端 `scripts/generate-api-html.py --check` 通过；`sheep-crypto` `./mvnw -B test` 通过；`sheep-installer version` 输出 `0.9.6 (versionCode 906, API 0.9.6)`、`check-mod` 示例 JAR、patcher `pack-mod` 冒烟通过。真实 Android APK 通用 Hook 改包/索引端到端测试仍待提供 `-Dsheep.test.apk`。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
-
----
-

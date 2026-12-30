@@ -1,14 +1,16 @@
+[中文](MOD_FORMAT.md) | [English](MOD_FORMAT.en.md)
+
 # Mod 格式（0.9.6，schemaVersion 3）
 
 > `mod.json` 自 **0.9.5** 起使用 Fabric 风格的 **`schemaVersion: 3`**。旧版 `schema: 2`（包括 `loaderApi`、`game`、`dependencies` 顶格字段）**不再兼容**：解析阶段会报 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3` 并禁用该 Mod；加载器不会尝试猜测或自动迁移旧清单。迁移对照见本文 §8。
 >
-> `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），`rules/` 可用于声明式 JSON 规则（见 [RULES.md](RULES.md)）；它们与 `lib/`、`patches/`、`lang/` 一样不参与 overlay 覆盖。
+> `scripts/` 目录用于 JavaScript 脚本 mod（见 [脚本 Mod 文档](SCRIPTING.md)），`rules/` 可用于声明式 JSON 规则（见 [声明式规则](RULES.md)）；它们与 `lib/`、`patches/`、`lang/` 一样不参与 overlay 覆盖。
 
 ## 1. 包形式
 
 `sheep-mod/` 的直接子项中，以下两种会被识别为 mod：
 
-1. **目录 mod**：`sheep-mod/<folder>/mod.json`，资源按游戏根目录结构放在同目录的任意相对路径下（如 `game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`、`saves/`、`statistics/`、`jre/` 或根目录文件 `selectedProvinces.txt`）；`patches/`、`lang/` 是保留的补丁/语言入口（见 `PATCH_FORMAT.md`、`LANGUAGE_FORMAT.md`）；代码放在 `lib/*.jar`，其它相对路径的嵌套 JAR 通过 `jars` 声明。
+1. **目录 mod**：`sheep-mod/<folder>/mod.json`，资源按游戏根目录结构放在同目录的任意相对路径下（如 `game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`、`saves/`、`statistics/`、`jre/` 或根目录文件 `selectedProvinces.txt`）；`patches/`、`lang/` 是保留的补丁/语言入口（见 [数据补丁格式](PATCH_FORMAT.md)、[语言覆盖格式](LANGUAGE_FORMAT.md)）；代码放在 `lib/*.jar`，其它相对路径的嵌套 JAR 通过 `jars` 声明。
 2. **JAR mod**：`sheep-mod/<name>.jar`，根部包含 `mod.json`；资源按游戏根目录结构放在 jar 根部条目；`patches/`、`lang/`、代码类和 Mixin 配置也位于 jar 根部。`META-INF/`、`lib/`、`*.class` 不会作为覆盖内容。
 3. 仅识别 **文件夹**（含 `mod.json`）和文件名以 `.jar` 结尾的 **JAR 包**；`xxx.jar.xxx`、`xxx.jar.bak`、`xxx.jar.disabled`、`xxx.jar.old` 等带额外后缀的文件不会被识别为 mod（即使内部含有 `mod.json`）。以 `.` 开头的目录/文件（包括 `.sheep/`）会被忽略；`config.json` 不是 mod。
 4. 没有 `mod.json` 的普通目录被忽略；没有 `mod.json` 的 `.jar` 记录 warning 并忽略。
@@ -123,8 +125,8 @@
 |---|---|---|
 | `loadAfter` | 字符串数组 | 仅影响加载顺序，把本 Mod 排在这些 Mod 之后；目标不存在或未启用时忽略。 |
 | `priority` | 整数 | 默认 `0`；**越小越早加载**；Kahn 排序平局决胜项（先比 `priority`，再比 id）。非数字会被拒绝。 |
-| `rules` | 字符串或数组 | 声明式 JSON 规则文件，相对 Mod 根目录，拒绝绝对路径与 `..`；由 `sheep-api` 的 `RuleEngine` 加载（见 [RULES.md](RULES.md)）。 |
-| `scripts` | 字符串或数组 | JavaScript 脚本文件，相对 Mod 根目录；由 `sheep-api` 的 Nashorn 运行时加载（仅 PC，Android 跳过并记录；见 [SCRIPTING.md](SCRIPTING.md)）。脚本监听器抛异常时会禁用并移出该脚本。 |
+| `rules` | 字符串或数组 | 声明式 JSON 规则文件，相对 Mod 根目录，拒绝绝对路径与 `..`；由 `sheep-api` 的 `RuleEngine` 加载（见 [声明式规则](RULES.md)）。 |
+| `scripts` | 字符串或数组 | JavaScript 脚本文件，相对 Mod 根目录；由 `sheep-api` 的 Nashorn 运行时加载（仅 PC，Android 跳过并记录；见 [脚本 Mod 文档](SCRIPTING.md)）。脚本监听器抛异常时会禁用并移出该脚本。 |
 | `scriptSandbox` | 布尔 | `true` 时为脚本启用 Nashorn ClassFilter 白名单沙箱。 |
 | `embeddedCode` | 对象 | 显式声明的按需嵌入代码（PC `.jar` / Android `.dex`），不会自动执行；详见 §5。 |
 | `encryptedArchive` | 对象 | 声明整个 Mod 使用 `sheep-crypt-v1` 加密归档，需要 `sheep.crypto` Mod；详见 §6。 |
@@ -141,7 +143,7 @@
 - `~1.2.3`：`>=1.2.3` 且 `<1.3.0`；`~1.2` 同样为 `>=1.2.0` 且 `<1.3.0`。
 - 通配符：`1.2.x` = `>=1.2.0 <1.3.0`；`1.x` = `>=1.0.0 <2.0.0`。
 - 预发布后缀按 SemVer 比较，`1.0.0-beta < 1.0.0`。
-- **API 冻结兼容写法**：`^0.9.x` 只覆盖 0.9.x，不能用于 1.0.0；需同时兼容 0.9.0+ 与 1.0+ 时请写 `>=0.9.0, <2.0.0`（`depends.sheeploader` 与 `depends["sheep.api"]` 同理），详见 [API_STABILITY.md](API_STABILITY.md)。
+- **API 冻结兼容写法**：`^0.9.x` 只覆盖 0.9.x，不能用于 1.0.0；需同时兼容 0.9.0+ 与 1.0+ 时请写 `>=0.9.0, <2.0.0`（`depends.sheeploader` 与 `depends["sheep.api"]` 同理），详见 [API 稳定性规范](API_STABILITY.md)。
 
 ## 3. 嵌套 JAR（`jars`）
 
@@ -186,9 +188,9 @@ Fabric 风格的 `jars` 用于把额外的 JAR 加入代码类加载路径：
 - 触发时禁用**声明方**，并在日志/`ModResolution.errors` 中写入原因（如 `conflicts with 'other.mod' version 1.2.0 (declared >=1.0.0)` 或 `breaks with ...`）；依赖被禁用方的 Mod 继续按依赖缺失/被禁用传播。
 - 检查采用“先快照、再统一禁用”，双方互相声明冲突时两边都禁用，结果与遍历顺序无关。
 - 如果希望保留声明方，可在 `config.json` 的 `disabled` 中禁用冲突目标。
-- 这里的“冲突”是 Mod 之间的声明式互斥，不等同于多个 Mod 覆盖同一游戏文件的 load-order conflict（后者由 `preflight`/覆盖顺序处理）。
+- 这里的“冲突”是 Mod 之间的声明式互斥，不等同于多个 Mod 覆盖同一游戏文件的加载顺序冲突（后者由 `preflight`/覆盖顺序处理）。
 
-## 5. Embedded code（显式声明、按需执行）
+## 5. 嵌入代码（显式声明、按需执行）
 
 Mod 可以自带一个 `.jar`（PC）或 `.dex`（Android）作为嵌入代码，但**必须在 `custom.sheep.embeddedCode` 中显式声明**，否则加载器不会识别、不会执行：
 
@@ -256,7 +258,7 @@ Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`p
 
 ## 7. 可选签名校验（`<mod>.sheep.sig`）
 
-使用 `sheep-cli sign-mod <jar|dir> --key <private.key>` 生成的 detached RSA/SHA-256 签名会在加载阶段自动验证：
+使用 `sheep-cli sign-mod <jar|dir> --key <private.key>` 生成的分离式 RSA/SHA-256 签名会在加载阶段自动验证：
 
 - 签名有效：日志显示 `Mod signature OK [id] author=... key=<公钥指纹>`，`ModResolution.signatureFor(id)` 可读取结果；
 - 签名存在但文件被篡改/清单哈希不匹配：该 Mod 被禁用并记录 `signature invalid: ...`；

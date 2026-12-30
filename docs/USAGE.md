@@ -1,6 +1,8 @@
+[中文](USAGE.md) | [English](USAGE.en.md)
+
 # 使用与安装指南（0.9.6）
 
-本文覆盖发布包结构、安装与启动、命令行工具、安全模式、更新检查以及 Mod 开发/分发命令。日常快速上手请看根目录 [README.md](../README.md)；开发与构建请看 [BUILDING.md](BUILDING.md)。
+本文覆盖发布包结构、安装与启动、命令行工具、安全模式、更新检查以及 Mod 开发/分发命令。日常快速上手请看根目录 [根目录说明](../README.md)；开发与构建请看 [构建说明](BUILDING.md)。
 
 ## 0. 支持的游戏构建（精确哈希）
 
@@ -157,8 +159,6 @@ FrameEvent: frames=1
 
 ---
 
----
-
 ## 3. 故障排查
 
 - **启动崩溃 / Mod 导致启动失败**：运行 `sheep-mod/.sheep/bin/sheep-safe-mode`（或设置 `SHEEP_SAFE_MODE=1`）禁用全部 Mod 后启动；确认问题 Mod 后可设置 `SHEEP_DISABLE_MODS=mod.id` 逐个排查。
@@ -169,4 +169,4 @@ FrameEvent: frames=1
 - **Mod 未被识别**：`sheep-mod/` 直接子项只识别含 `mod.json` 的文件夹和文件名严格以 `.jar` 结尾的 JAR；`xxx.jar.bak`、`xxx.jar.1` 等不会被识别。
 - **检查 Mod / 覆盖冲突**：使用 `check-mod`、`preflight`、`dump-overlay`、`explain-path`，或游戏内 Mod Manager 的 Self-Test/Reload。
 - **Linux 图形管理器空白**：`sheep-manager.sh` 已设置 `_JAVA_AWT_WM_NONREPARENTING=1`；手动运行 `java -jar sheep-installer.jar gui` 时可自行设置该环境变量。
-- **更多验收项**：见 [TESTING.md](TESTING.md)。
+- **更多验收项**：见 [验收清单](TESTING.md)。

@@ -1,32 +1,27 @@
-# Security Policy
+[中文](SECURITY.md) | [English](SECURITY.en.md)
 
-## Supported versions
+# 安全策略
 
-Security fixes are provided for the latest published release of `Sheep Mod Loader (PC)`
-(see [Releases](https://github.com/sheep-loader/sheep-loader/releases)). Older releases may be asked to upgrade before a
-fix can be verified.
+## 支持的版本
 
-## Reporting a vulnerability
+安全修复仅面向 `Sheep Mod Loader（PC）` 最新已发布版本提供（见 [发布版本](https://github.com/sheep-loader/sheep-loader/releases)）。旧版本可能被要求先升级，之后才能验证修复。
 
-Please do **not** open a public issue for security vulnerabilities. Use GitHub's
-private vulnerability reporting on the **Security** tab of this repository, or
-contact the maintainer `@sheep-mc` (QQ: `2138896671`) if private reporting is
-unavailable.
+## 报告漏洞
 
-Please include:
+请**不要**为安全漏洞创建公开议题。请使用本仓库 **Security** 选项卡中的 GitHub 私有漏洞报告功能；如果无法使用私有报告，请联系维护者 `@sheep-mc`（QQ：`2138896671`）。
 
-- affected version, release asset, and platform;
-- reproduction steps or a proof of concept;
-- impact assessment and any suggested fix.
+请包含：
 
-不要附加游戏二进制、游戏资源、第三方 Mod 私钥或未脱敏的个人路径。
+- 受影响的版本、发布包资源与平台；
+- 复现步骤或概念验证；
+- 影响评估及任何建议修复。
 
-The maintainer will acknowledge the report as soon as possible and coordinate
-disclosure after a fix or mitigation is available.
+请勿附加游戏二进制文件、游戏资源、第三方模组的私钥或未脱敏的个人路径。
 
-## Scope
+维护者会尽快确认收到报告，并在修复或缓解措施可用后协调披露。
 
-In scope: 加载器 Agent、类加载与 Hook/Mixin 管线、Mod 解析/签名/加密 Mod 集成、sheep-api、安装器与更新检查、规则/脚本运行时、发布脚本与文档。
+## 范围
 
-Issues in the game itself, unrelated third-party mods, or user-modified release
-archives should be reported to their respective maintainers.
+范围内：加载器 Agent、类加载与 Hook/Mixin 管线、模组解析/签名/加密模组集成、sheep-api、安装器与更新检查、规则/脚本运行时、发布脚本与文档。
+
+游戏本体、无关第三方模组或用户自行修改的发布包中的问题，应报告给各自的维护者。

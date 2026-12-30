@@ -1,3 +1,5 @@
+[中文](BUILDING.md) | [English](BUILDING.en.md)
+
 # 构建与源码说明（0.9.6）
 
 ## 0. 前置条件
@@ -15,9 +17,9 @@ bash scripts/package.sh          # mvn package + 组装 release/sheep-loader-0.9
 
 ### 离线游戏 fixture 测试（可选）
 
-`HookTransformerTest`、`AdapterGeneratorTest` 与 `GameContractTest` 在默认路径存在游戏构建时会自动执行；否则 JUnit 会标记为 skipped。其他环境可用环境变量 `SHEEP_TEST_GAME_FIXTURES` 或系统属性 `-Dsheep.test.game.fixtures=<路径1>:<路径2>`（Windows 用 `;`，也支持逗号分隔）指定合法持有的 `aoh3.exe` / `game.jar`。若显式设置了该变量但没有任何可读文件，测试会失败而不是静默跳过。**不要将游戏文件提交到仓库。**
+`HookTransformerTest`、`AdapterGeneratorTest` 与 `GameContractTest` 在默认路径存在游戏构建时会自动执行；否则 JUnit 会标记为跳过。其他环境可用环境变量 `SHEEP_TEST_GAME_FIXTURES` 或系统属性 `-Dsheep.test.game.fixtures=<路径1>:<路径2>`（Windows 用 `;`，也支持逗号分隔）指定合法持有的 `aoh3.exe` / `game.jar`。若显式设置了该变量但没有任何可读文件，测试会失败而不是静默跳过。**不要将游戏文件提交到仓库。**
 
-`./mvnw test` 中的 fixture 测试默认在 CI 中会显示 skipped；CI 仍会执行所有不依赖游戏文件的单元测试。可用 `./mvnw -Dsheep.test.game.fixtures=... test` 在具备合法游戏的私有环境中运行完整离线契约测试。
+`./mvnw test` 中的 fixture 测试默认在 CI 中会显示跳过；CI 仍会执行所有不依赖游戏文件的单元测试。可用 `./mvnw -Dsheep.test.game.fixtures=... test` 在具备合法游戏的私有环境中运行完整离线契约测试。
 
 模块：
 
@@ -35,12 +37,11 @@ bash scripts/package.sh          # mvn package + 组装 release/sheep-loader-0.9
 | `runtime-libs/` | 打包进 `payload/lib/` 的 Mixin/ASM 运行库 |
 | `adapters/` | 版本适配器 JSON |
 
-第三方声明见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+第三方声明见 [第三方声明](THIRD_PARTY.md)。
 
 ---
 
-
-## 2. 获取 `runtime-libs/`（不随源码仓库提交）
+## 1. 获取 `runtime-libs/`（不随源码仓库提交）
 
 `runtime-libs/` 中是第三方 Mixin/ASM jar，受各自许可证约束，不纳入源码仓库。运行 `scripts/package.sh` 前需先放入以下 6 个文件：
 
@@ -68,10 +69,9 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-也可以直接从本机已有的 0.9.6 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+也可以直接从本机已有的 0.9.6 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [第三方声明](THIRD_PARTY.md)。
 
-
-## 3. 发布包校验与归档
+## 2. 发布包校验与归档
 
 发布守卫 `scripts/verify-release.py` 会检查所有文件/apk/jar：拒绝游戏目录、`aoc/**`/`com/badlogic/**` 游戏类、图片/音频/字体等游戏资产；只允许白名单内的第三方运行库（`org/spongepowered/**`、`org/objectweb/asm/**`）。
 
@@ -80,7 +80,7 @@ done
 - `sheep-loader-0.9.6-windows-linux.zip` + `.sha256`（安装目录包）
 - `sheep-loader-0.9.6-src.zip` + `.sha256`（源码包，包含当前工作区中未被 `.gitignore` 忽略的源码/文档文件）
 
-## 4. API 函数表与 CI
+## 3. API 函数表与 CI
 
 ```bash
 python3 scripts/generate-api-html.py          # 重新生成 site/sheep-api/index.html 与 api-contract.json
@@ -89,9 +89,9 @@ python3 scripts/generate-api-html.py --check  # 只校验已提交站点是否�
 
 站点版本号从 `sheep-core/.../Adapter.java` 的 `API_VERSION`（回退 `LOADER_VERSION`/pom）读取，生成内容不包含当前时间或 git 提交号，因此可复现；新增 API/修改平台矩阵后请重新生成并提交站点。
 
-GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test`、站点 `--check` 以及发布包构建验证。`scripts/package.sh` 需要先准备 `runtime-libs/`（见第 2 节），再运行发布守卫和归档。
+GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test`、站点 `--check` 以及发布包构建验证。`scripts/package.sh` 需要先准备 `runtime-libs/`（见第 1 节），再运行发布守卫和归档。
 
-## 5. 发布流程（GitHub Releases）
+## 4. 发布流程（GitHub Releases）
 
 `release/` 是本地打包输出目录，已被 `.gitignore` 忽略，不提交到 git。正式发布由 `.github/workflows/release.yml` 负责：
 

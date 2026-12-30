@@ -6,7 +6,7 @@ import sys
 import zipfile
 
 ALLOWED_TOP = {
-    "README.md", "LICENSE", "LICENSE-CLOSED-SOURCE.md", "VERSION",
+    "README.md", "README.en.md", "LICENSE", "LICENSE-CLOSED-SOURCE.md", "VERSION",
     "install.bat", "uninstall.bat", "install.sh", "uninstall.sh",
     "sheep-installer.jar", "payload", "docs",
 }
@@ -32,7 +32,7 @@ def fail(errors, message):
 
 
 def allowed_file_path(rel):
-    if rel in ("README.md", "LICENSE", "LICENSE-CLOSED-SOURCE.md", "VERSION",
+    if rel in ("README.md", "README.en.md", "LICENSE", "LICENSE-CLOSED-SOURCE.md", "VERSION",
                "install.bat", "uninstall.bat", "install.sh", "uninstall.sh", "sheep-installer.jar"):
         return True
     if rel in ("payload/loader/sheep-agent.jar", "payload/api/sheep-api.jar"):
@@ -90,7 +90,7 @@ def main():
         print(f"not a directory: {root}", file=sys.stderr)
         return 2
     required = [
-        "README.md", "LICENSE", "LICENSE-CLOSED-SOURCE.md", "VERSION",
+        "README.md", "README.en.md", "LICENSE", "LICENSE-CLOSED-SOURCE.md", "VERSION",
         "install.bat", "uninstall.bat", "install.sh", "uninstall.sh", "sheep-installer.jar",
         "payload/loader/sheep-agent.jar", "payload/api/sheep-api.jar",
         "payload/lib/sponge-mixin-0.15.5.jar", "payload/lib/asm-9.6.jar",

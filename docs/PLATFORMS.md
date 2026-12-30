@@ -1,3 +1,5 @@
+[中文](PLATFORMS.md) | [English](PLATFORMS.en.md)
+
 # 平台能力矩阵（PC vs Android）
 
 本表用于避免按 PC 文档写出手机端无法运行的 mod。函数表网页 `site/sheep-api/index.html` 的「平台能力矩阵」与此保持同步。

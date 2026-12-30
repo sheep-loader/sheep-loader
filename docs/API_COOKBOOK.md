@@ -1,4 +1,6 @@
-# Sheep API Cookbook（0.9.6）
+[中文](API_COOKBOOK.md) | [English](API_COOKBOOK.en.md)
+
+# Sheep API 示例手册（0.9.6）
 
 以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
@@ -292,7 +294,7 @@ Sheep.on("warDeclare", function (e) {
 Sheep.scheduleSeconds(2, function () { Sheep.ui().toast("2s later"); });
 ```
 
-完整事件名、`Sheep` 门面方法与安全说明见 [SCRIPTING.md](SCRIPTING.md)。
+完整事件名、`Sheep` 门面方法与安全说明见[脚本 Mod 文档](SCRIPTING.md)。
 
 ## 15. 自测、热重载与声明式规则（0.9.0）
 
@@ -308,7 +310,7 @@ SheepApi.reloadScripts();  // 释放旧脚本/规则并重新加载
 SheepApi.reloadRules();    // 只重新加载声明式规则
 ```
 
-声明式规则（无需 Java/JS，详见 [RULES.md](RULES.md)）：
+声明式规则（无需 Java/JS，详见[声明式规则文档](RULES.md)）：
 
 ```json
 {
@@ -337,7 +339,7 @@ SheepApi.reloadRules();    // 只重新加载声明式规则
 
 ## 16. 直接使用 Mixin（可选）
 
-需要修改 API 未覆盖的字节码时，仍可在同一 mod 中提供 Mixin 配置；`sheep-api` 的事件系统与 Mixin 可共存。参见 `docs/API.md` 1.2。
+需要修改 API 未覆盖的字节码时，仍可在同一 mod 中提供 Mixin 配置；`sheep-api` 的事件系统与 Mixin 可共存。参见 [API 参考](API.md) 第 1.2 节。
 
 ## 17. 通用方法 Hook、对象访问与存档旁车（0.9.6）
 
@@ -478,7 +480,6 @@ for (SettlementCatalog.Entry entry : SheepApi.settlementCatalog()) {
 脚本/规则示例：
 
 ```javascript
-Sheep.on("surrenderevent", function (e) { /* 注意脚本事件名为小写：surrender */ });
 Sheep.on("surrender", function (e) {
     if (e.isBefore() && e.civId() === 2) e.cancel();
 });

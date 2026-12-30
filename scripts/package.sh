@@ -47,7 +47,7 @@ cp adapters/*.json "${RELEASE_DIR}/payload/adapters/"
 cp runtime-libs/*.jar "${RELEASE_DIR}/payload/lib/"
 cp scripts/install.bat scripts/uninstall.bat scripts/install.sh scripts/uninstall.sh "${RELEASE_DIR}/"
 chmod +x "${RELEASE_DIR}/install.sh" "${RELEASE_DIR}/uninstall.sh"
-cp README.md LICENSE LICENSE-CLOSED-SOURCE.md "${RELEASE_DIR}/"
+cp README.md README.en.md LICENSE LICENSE-CLOSED-SOURCE.md "${RELEASE_DIR}/"
 cp docs/*.md "${RELEASE_DIR}/docs/"
 printf '%s\n' "${VERSION}" > "${RELEASE_DIR}/VERSION"
 

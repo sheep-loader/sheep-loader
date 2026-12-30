@@ -1,3 +1,5 @@
+[中文](LANGUAGE_FORMAT.md) | [English](LANGUAGE_FORMAT.en.md)
+
 # 语言覆盖格式（0.5.1）
 
 游戏语言由 libGDX `I18NBundle` 从 `game/languages/Bundle*.properties` 读取（UTF-8 的 `key = value` 文本）。0.2.1 增加了**按 key 合并的部分语言覆盖**，mod 不再需要复制整份语言文件。
