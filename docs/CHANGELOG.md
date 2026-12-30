@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.6 — 通用方法 Hook、对象/存档扩展、UI/地图/编辑器与 UFMS 预留
+- **通用方法级 Hook（PC + Android）**：新增 `sheep.api.hook.MethodHooks` / `MethodHook` / `MethodHookContext` / `MethodInfo` / `HookOperation` / `HookRegistration`，支持 `before/after`、改参数、改返回值、跳过原方法、`self` 引用、异常隔离、优先级排序、稳定 ID 别名、方法索引 JSON 加载与能力查询；`SheepApi.methodHooks()` 为公开入口，`SheepApiRuntime` 启动时自动读取 `sheep-mod/.sheep/method-index.json`。
+  - PC 新增 `GenericMethodHookTransformer` 接入 `SheepTransformer`，按描述符为任意已注册方法生成 ASM wrapper（primitive/wide/实例/private/static）。
+  - Android 新增 `GenericHookSpec` / `GenericSmaliPatcher`，改包阶段支持 `--hook owner#method(descriptor)`、`--hook-file <json>`、`--hook-all-hookable`；wrapper 调用 `MobileHooks.isMethodHooked/beforeMethod/afterMethod`，运行时统一走 `MethodHookBridge` → `MethodHooks`，新增方法 Hook 不需要改 Loader Java 代码。
+  - `Save_1` 抛异常时原来的异常仍继续抛出，同时通过 `GameHooks.SAVE_FAILED` 触发 `SaveDataEvent.SAVE_FAILURE`。
+- **原生对象访问与主线程任务**：新增 `GameObject`、`GameObjects`（`of/wrapAll/listStatic/listField/mapValues/query/find/civilizations/provinces/armies/refreshWorld`）与 `GameTasks`（主线程提交、延迟/重复任务）；`SheepApi.refreshWorld()` 刷新按帧世界缓存。
+- **存档扩展**：新增 `SaveData`、`SaveDataStore`、`SaveDataEvent`（`BEFORE_SAVE/SAVE_SUCCESS/SAVE_FAILURE/LOAD_COMPLETE`），按存档槽 + modId 隔离为 `sheep-mod/.sheep/save-data/<slot>/<modId>.json` 旁车文件，原子写入，mod 禁用后保留；`SheepApi.saveData(modId)` 为公开入口；PC/Android 存档 Hook 事件参数带上当前 `saveKey`。
+- **UI 接管 / 输入 / 地图相机**：新增 `UiInput` 与 `Ui.input()` 输入拦截器链（优先级、消费后阻止传播、异常隔离、覆盖全部输入事件），接入自定义 UI Stage 之前；新增 `MapView` / `SheepApi.mapView()`（屏幕/视图/地图/省份坐标转换、相机角度/高度/倾斜/矩阵、地图位置与缩放、移动/缩放开关、可见范围、`Map.drawMap/drawMapBorder` Hook）；旧 2024 构建缺少 `MapCamera` 时安全降级。
+- **剧本编辑器接口**：新增 `sheep.api.editor.ScenarioEditor` / `EditorData` / `EditorDataStore`；读取当前编辑 Details/tag/campaign/当前省份，支持以 MODAL overlay 挂自定义页面、向编辑器原生画面注入入口按钮、整屏替换/恢复，以及按 mod + 剧本隔离的旁车数据保存/读取/复制/导出/导入（`.sheep/editor-data/<modId>/<scenarioTag>.json`）。
+- **UFMS 预留接口**：新增 `sheep.api.ufms.Ufms`，提供指令注册/拦截/分发（别名、参数、回复、异常隔离）、参与者身份/顺序、时间暂停/恢复/速度/推进天数/回合推进占位、世界快照采集与恢复占位，以及 `UfmsProvider` 扩展点；完整联机传输与世界状态快照恢复留给后续实现。
+- **自动化版本索引/差异工具（Android）**：新增 `ApkIndexer`（`index-apk <apk> [-o index.json]` 导出 class/method/field 与 Hook 能力索引）与 `IndexDiff`（`diff-index <old.json> <new.json>`）；`PatchOptions`/`MobilePatcherMain` 增加通用 Hook 选项。
+- **文档与测试**：更新 API/API_COOKBOOK/MOBILE/PLATFORMS/TESTING 等文档与生成站点；新增 `MethodHooksTest`、`GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`MobileMethodHookTest`、`ApkIndexerTest`、`GameObjectTest`、`SaveDataTest`、`SaveFailureEventTest`、`UiInputTest`、`EditorDataTest`、`UfmsReservedTest` 等；`GameContractTest` 增加地图/编辑器真实签名校验（旧构建缺少 `MapCamera` 时跳过该段）。
+- **版本同步**：版本号同步到 **0.9.6**（`pom.xml`、`Adapter.VERSION_CODE = 906`、加载器/API/安装器常量、适配器 `loaderApi`、示例、打包脚本与函数表站点）；不移动既有 `v0.9.5` tag/Release，已冻结 Java API 只做加法。
+
 ## 0.9.5 — Fabric 风格 schemaVersion 3 与 Gauntlet 修复
 - **Mod 格式升级（硬切 `schemaVersion: 3`）**：`mod.json` 采用 Fabric 风格顶层字段：`schemaVersion`、`id`、`version`、`name`、`description`、`authors`、`contributors`、`contact`、`license`、`icon`、`environment`、`entrypoints`、`mixins`、`depends`、`recommends`、`suggests`、`breaks`、`conflicts`、`provides`、`jars`、`custom`。旧 `schema: 2`（含 `loaderApi`/`game`/`dependencies` 顶层字段）不再兼容，解析器返回明确的 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3` 迁移错误；未知顶层字段记录 warning 忽略。Mod id 仍允许点号（兼容 `sheep.api`/`sheep.crypto` 等），保留 `sheeploader` 为加载器虚拟 Mod id。
 - **移除游戏构建版本限制**：删除 `game`/`gameVersions`/`gameMatches` 筛选；平台筛选改用 `environment: "*" | "pc" | "android"`，适配器只用于 Hook 选择/字节码适配。`entrypoints` 支持字符串或 `{value, adapter}` 对象数组（当前仅 `default` 适配器），运行时按 `main` 再按当前平台键（`pc`/`android`）依次执行全部入口类。`mixins` 支持字符串/数组/`{config, environment}` 对象；PC 只注册 `pc`/`*` 配置，Android 遇到生效 Mixin 配置继续按原规则拒绝。

@@ -14,6 +14,7 @@ import java.security.ProtectionDomain;
  */
 public final class SheepTransformer implements ClassFileTransformer {
     private final HookTransformer core;
+    private final GenericMethodHookTransformer generic = new GenericMethodHookTransformer();
     private final SheepRuntime runtime;
 
     public SheepTransformer(SheepRuntime runtime) {
@@ -36,6 +37,15 @@ public final class SheepTransformer implements ClassFileTransformer {
             }
         } catch (Throwable t) {
             runtime.hookFailed(className, "*", "*", "core-transform", t);
+        }
+
+        try {
+            byte[] genericBytes = generic.transform(className, stage);
+            if (genericBytes != null) {
+                stage = genericBytes;
+            }
+        } catch (Throwable t) {
+            runtime.hookFailed(className, "*", "*", "generic-method-hook", t);
         }
 
         byte[] mixed = stage;
