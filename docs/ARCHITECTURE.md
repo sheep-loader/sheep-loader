@@ -1,6 +1,6 @@
 [中文](ARCHITECTURE.md) | [English](ARCHITECTURE.en.md)
 
-# 实现范围与架构（0.9.6）
+# 实现范围与架构（0.9.7）
 
 本文记录加载器与 API 的技术实现范围、平台边界和已知限制。API 具体签名见 [API 参考](API.md)，格式规范见 [Mod 格式](MOD_FORMAT.md)、[数据补丁格式](PATCH_FORMAT.md)、[语言覆盖格式](LANGUAGE_FORMAT.md)。
 
@@ -54,7 +54,7 @@
 
 ---
 
-## 3. 已知限制（0.9.6）
+## 3. 已知限制（0.9.7）
 
 - 事件系统已覆盖生命周期、时间/经济、外交、建造、招兵、移动、军队、省份归属/控制、科技、贷款、战斗起止、围城状态/进度、法案、事件决策；更细的战斗内部过程、AI 决策和事件选项结果尚需额外 Hook/适配。
 - 自定义 UI 未设置 `UiTheme.fontPath` 时默认加载游戏自带 CJK 字体（`game/fonts/NotoSansCJKkr-Regular.otf`，回退 `DOSGothic.ttf`），中文可正常显示；也可用 `ui.theme().useDefaultCjkFont(26)` / `useFont(path, size)` 指定其他字体或字号。0.9.3 的字体渲染与新增 UI 交互已纳入作者及多名测试者的长时间实机验证；更细的分辨率/界面组合仍可按 [验收清单](TESTING.md) 清单回归。

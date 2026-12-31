@@ -6,7 +6,7 @@
 [![发布版本](https://img.shields.io/github/v/release/sheep-loader/sheep-loader)](https://github.com/sheep-loader/sheep-loader/releases/latest)
 [![许可证](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-《文明时代 3》PC 端模组加载器（当前版本 **0.9.6**）。
+《文明时代 3》PC 端模组加载器（当前版本 **0.9.7**）。
 
 支持 Mixin/ASM 字节码、数据/资源/语言覆盖、声明式规则、JavaScript 脚本、代码模组与 Scene2D 自定义界面；安装后只新增 `sheep-mod/`，不改原版游戏文件。加载器通过 `sheep-mod/.sheep/bin/` 下的脚本启动，原版 Steam 启动入口保持原样。
 
@@ -14,7 +14,7 @@
 - **模组目录**：`sheep-mod/`
 - **支持平台**：Windows；Linux 通过 Wine 运行
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
-- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证，未发现问题；0.9.6 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，验证记录见 [docs/TESTING.md](docs/TESTING.md)。
+- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证，未发现问题；0.9.7 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，验证记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 主要特性
 
@@ -104,7 +104,7 @@ sheep-mod/
   java -jar sheep-installer.jar report --game-dir "<游戏目录>" --output sheep-report.zip
   ```
 
-- 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `906`），数值更大即视为更新版本。
+- 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `907`），数值更大即视为更新版本。
 
 完整命令行、更新源、回滚、便携启动、模组安装/签名与故障排查见 [docs/USAGE.md](docs/USAGE.md)。
 

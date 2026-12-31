@@ -2,6 +2,11 @@
 
 # 更新日志
 
+## 0.9.7 — 共享基线版本同步
+
+- **版本同步**：版本号同步到 **0.9.7**（`pom.xml`、`Adapter.LOADER_VERSION/API_VERSION = 0.9.7`、`Adapter.VERSION_CODE = 907`、`SheepApi.API_VERSION`、安装器常量、适配器 `loaderApi`、示例、打包脚本、CI 与函数表站点）；PC 端功能与 0.9.6 保持一致，已冻结 Java API 不变。
+- **Android 端**：0.9.7 的 Android 端变更记录见 `sheep-loader-android` 仓库的[更新日志](https://github.com/sheep-loader/sheep-loader-android/blob/main/docs/CHANGELOG.md)。
+
 ## 0.9.6 — 通用方法 Hook、对象/存档扩展、UI/地图/编辑器与 UFMS 预留
 
 - **通用方法级 Hook（PC 与 Android）**：新增 `MethodHooks` / `MethodHook` / `MethodHookContext` / `MethodInfo` / `HookOperation` / `HookRegistration`，支持 `before/after`、改参数、改返回值、跳过原方法、`self` 引用、异常隔离、优先级排序、稳定 ID 别名、方法索引 JSON 加载与能力查询；`SheepApi.methodHooks()` 为公开入口，启动时自动读取 `sheep-mod/.sheep/method-index.json`。

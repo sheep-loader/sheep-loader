@@ -1,6 +1,6 @@
 [中文](BUILDING.md) | [English](BUILDING.en.md)
 
-# 构建与源码说明（0.9.6）
+# 构建与源码说明（0.9.7）
 
 ## 0. 前置条件
 
@@ -12,7 +12,7 @@
 ```bash
 cd sheep-loader
 ./mvnw clean test                # 干净构建 + 全部单元测试（不依赖游戏文件）
-bash scripts/package.sh          # mvn package + 组装 release/sheep-loader-0.9.6 + 发布守卫 + 生成 zip/校验文件
+bash scripts/package.sh          # mvn package + 组装 release/sheep-loader-0.9.7 + 发布守卫 + 生成 zip/校验文件
 ```
 
 ### 离线游戏 fixture 测试（可选）
@@ -69,7 +69,7 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-也可以直接从本机已有的 0.9.6 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [第三方声明](THIRD_PARTY.md)。
+也可以直接从本机已有的 0.9.7 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [第三方声明](THIRD_PARTY.md)。
 
 ## 2. 发布包校验与归档
 
@@ -77,8 +77,8 @@ done
 
 `scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `release/` 生成：
 
-- `sheep-loader-0.9.6-windows-linux.zip` + `.sha256`（安装目录包）
-- `sheep-loader-0.9.6-src.zip` + `.sha256`（源码包，包含当前工作区中未被 `.gitignore` 忽略的源码/文档文件）
+- `sheep-loader-0.9.7-windows-linux.zip` + `.sha256`（安装目录包）
+- `sheep-loader-0.9.7-src.zip` + `.sha256`（源码包，包含当前工作区中未被 `.gitignore` 忽略的源码/文档文件）
 
 ## 3. API 函数表与 CI
 
@@ -96,7 +96,7 @@ GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行
 `release/` 是本地打包输出目录，已被 `.gitignore` 忽略，不提交到 git。正式发布由 `.github/workflows/release.yml` 负责：
 
 1. 更新 `pom.xml` 版本并提交；
-2. 创建并推送匹配的标签（如 `v0.9.6`），或手动触发 `Release` 工作流并填写已有 tag；
+2. 创建并推送匹配的标签（如 `v0.9.7`），或手动触发 `Release` 工作流并填写已有 tag；
 3. 工作流会校验 tag 与 Maven 版本一致、运行测试与站点检查、准备 `runtime-libs/`、执行 `scripts/package.sh`、校验 `.sha256`，最后创建/更新 GitHub Release 并上传 `sheep-loader-<version>-windows-linux.zip`（含 `.sha256`）与源码 zip（含 `.sha256`）。
 
 不再手工把归档上传到仓库或把 `dist/`/`release/` 提交进 git。

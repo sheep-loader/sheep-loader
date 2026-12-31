@@ -1,6 +1,6 @@
 [中文](API_COOKBOOK.md) | [English](API_COOKBOOK.en.md)
 
-# Sheep API 示例手册（0.9.6）
+# Sheep API 示例手册（0.9.7）
 
 以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 

@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.9.7 — Shared Baseline Version Sync
+
+- **Version sync**: synced version to **0.9.7** (`pom.xml`, `Adapter.LOADER_VERSION/API_VERSION = 0.9.7`, `Adapter.VERSION_CODE = 907`, `SheepApi.API_VERSION`, installer constants, adapter `loaderApi`, examples, packaging scripts, CI, and function-table site); PC functionality is unchanged from 0.9.6 and the frozen Java API is unchanged.
+- **Android side**: see the [changelog](https://github.com/sheep-loader/sheep-loader-android/blob/main/docs/CHANGELOG.en.md) in the `sheep-loader-android` repository for the Android-side changes in 0.9.7.
+
 ## 0.9.6 — Generic Method Hooks, Object/Save Extensions, UI/Map/Editor, and UFMS Reservation
 
 - **Generic method-level hooks (PC and Android)**: added `MethodHooks` / `MethodHook` / `MethodHookContext` / `MethodInfo` / `HookOperation` / `HookRegistration`, supporting `before/after`, argument modification, return value modification, skipping the original method, `self` reference, exception isolation, priority ordering, stable ID aliases, method index JSON loading, and capability queries; `SheepApi.methodHooks()` is the public entry point, and `sheep-mod/.sheep/method-index.json` is loaded automatically at startup.
