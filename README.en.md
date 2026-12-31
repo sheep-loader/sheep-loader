@@ -69,7 +69,7 @@ Common scripts are located in `sheep-mod\.sheep\bin\`:
 | `sheep-safe-mode.bat` | Safe mode: disable all mods to troubleshoot crashes |
 | `sheep-manager.bat` | Graphical manager (install/update, mods, logs, checkup) |
 
-You can also double-click `sheep-installer.jar` in the release package to open the graphical manager.
+You can also double-click `sheep-installer.jar` in the release package to open the graphical manager (GTK/libadwaita-inspired UI with light/dark themes; set `SHEEP_THEME=light|dark` for the initial theme).
 
 ### Linux (Wine)
 

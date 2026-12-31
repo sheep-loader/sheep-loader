@@ -1,5 +1,6 @@
 package sheep.installer;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import sheep.loader.adapter.Adapter;
 import sheep.loader.adapter.AdapterGenerator;
 import sheep.loader.json.Json;
@@ -12,7 +13,10 @@ import sheep.loader.util.GameTarget;
 import sheep.loader.util.Hashes;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -30,7 +34,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.UIManager;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Desktop;
@@ -95,8 +99,8 @@ final class SheepManagerGui extends JFrame {
         Messages.setLocale(lang);
         this.gameDir = detectGameDir(initialDir);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setMinimumSize(new Dimension(920, 620));
-        setSize(new Dimension(1020, 680));
+        setMinimumSize(new Dimension(940, 640));
+        setSize(new Dimension(1080, 720));
         setLocationRelativeTo(null);
         buildUi();
         refreshAll();
@@ -110,10 +114,7 @@ final class SheepManagerGui extends JFrame {
     }
 
     static int launch(String initialDir, String payloadArg, String lang) {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Throwable ignored) {
-        }
+        GtkTheme.installInitial();
         final java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
         SwingUtilities.invokeLater(new Runnable() {
             @Override
@@ -158,45 +159,112 @@ final class SheepManagerGui extends JFrame {
     private void buildUi() {
         setTitle(Messages.get("app.title"));
         setJMenuBar(buildMenu());
-        JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JPanel top = new JPanel(new GridBagLayout());
-        top.setBorder(BorderFactory.createTitledBorder(Messages.get("app.subtitle")));
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(GtkTheme.bg());
+        root.setBorder(new EmptyBorder(14, 14, 12, 14));
+
+        JPanel north = new JPanel(new BorderLayout(0, 10));
+        north.setOpaque(false);
+        north.add(buildHeader(), BorderLayout.NORTH);
+        north.add(buildDirectoryCard(), BorderLayout.CENTER);
+        root.add(north, BorderLayout.NORTH);
+
+        tabs = new JTabbedPane();
+        tabs.setOpaque(false);
+        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE, FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
+        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_SHOW_CONTENT_SEPARATOR, Boolean.TRUE);
+        tabs.addTab(Messages.get("tab.mods"), buildModsPanel());
+        tabs.addTab(Messages.get("tab.logs"), buildLogsPanel());
+        tabs.addTab(Messages.get("tab.diagnostics"), buildDiagnosticsPanel());
+        RoundedPanel tabsCard = new RoundedPanel(new BorderLayout());
+        tabsCard.setBorder(new EmptyBorder(8, 10, 10, 10));
+        tabsCard.add(tabs, BorderLayout.CENTER);
+        root.add(tabsCard, BorderLayout.CENTER);
+
+        root.add(buildActionBar(), BorderLayout.SOUTH);
+
+        setContentPane(root);
+        revalidate();
+        repaint();
+    }
+
+    private JPanel buildHeader() {
+        RoundedPanel header = new RoundedPanel(new BorderLayout(12, 0));
+        header.setBorder(new EmptyBorder(15, 18, 15, 18));
+
+        JPanel titles = new JPanel();
+        titles.setOpaque(false);
+        titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
+        JLabel title = new JLabel(Messages.get("app.title"));
+        title.setForeground(GtkTheme.text());
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 21f));
+        JLabel subtitle = new JLabel(Messages.get("app.subtitle"));
+        subtitle.setForeground(GtkTheme.muted());
+        subtitle.setFont(subtitle.getFont().deriveFont(Font.PLAIN, 12f));
+        titles.add(title);
+        titles.add(Box.createVerticalStrut(4));
+        titles.add(subtitle);
+        header.add(titles, BorderLayout.WEST);
+
+        JLabel version = new JLabel(Messages.get("app.version", Adapter.LOADER_VERSION, Adapter.API_VERSION));
+        version.setForeground(GtkTheme.accent());
+        version.setFont(version.getFont().deriveFont(Font.BOLD, 12f));
+        JPanel versionWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        versionWrap.setOpaque(false);
+        versionWrap.add(version);
+        header.add(versionWrap, BorderLayout.EAST);
+        return header;
+    }
+
+    private JPanel buildDirectoryCard() {
+        RoundedPanel card = new RoundedPanel(new GridBagLayout());
+        card.setBorder(new EmptyBorder(14, 16, 14, 16));
         GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(4, 4, 4, 4);
         gc.gridy = 0;
-        gc.gridx = 0;
+        gc.insets = new Insets(0, 0, 0, 10);
         gc.anchor = GridBagConstraints.WEST;
-        top.add(new JLabel(Messages.get("label.gameDir")), gc);
+
+        JLabel label = new JLabel(Messages.get("label.gameDir"));
+        label.setForeground(GtkTheme.text());
+        label.setFont(label.getFont().deriveFont(Font.BOLD, 13f));
+        gc.gridx = 0;
+        card.add(label, gc);
+
         gc.gridx = 1;
         gc.weightx = 1;
         gc.fill = GridBagConstraints.HORIZONTAL;
+        gc.insets = new Insets(0, 0, 0, 8);
         dirField = new JTextField(gameDir == null ? "" : gameDir.toString());
-        top.add(dirField, gc);
+        dirField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Messages.get("placeholder.gameDir"));
+        dirField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, Boolean.TRUE);
+        dirField.putClientProperty(FlatClientProperties.SELECT_ALL_ON_FOCUS_POLICY, FlatClientProperties.SELECT_ALL_ON_FOCUS_POLICY_NEVER);
+        card.add(dirField, gc);
+
         gc.gridx = 2;
         gc.weightx = 0;
         gc.fill = GridBagConstraints.NONE;
         JButton browse = new JButton(Messages.get("button.browse"));
         browse.addActionListener(e -> browseGameDir());
-        top.add(browse, gc);
+        card.add(browse, gc);
+
         gc.gridx = 3;
+        gc.insets = new Insets(0, 0, 0, 0);
         JButton refresh = new JButton(Messages.get("button.refresh"));
         refresh.addActionListener(e -> {
             applyDirField();
             refreshAll();
         });
-        top.add(refresh, gc);
-        root.add(top, BorderLayout.NORTH);
+        card.add(refresh, gc);
+        return card;
+    }
 
-        tabs = new JTabbedPane();
-        tabs.addTab(Messages.get("tab.mods"), buildModsPanel());
-        tabs.addTab(Messages.get("tab.logs"), buildLogsPanel());
-        tabs.addTab(Messages.get("tab.diagnostics"), buildDiagnosticsPanel());
-        root.add(tabs, BorderLayout.CENTER);
+    private JPanel buildActionBar() {
+        RoundedPanel bottom = new RoundedPanel(new BorderLayout(0, 6), 14);
+        bottom.setBorder(new EmptyBorder(10, 16, 8, 16));
 
-        JPanel bottom = new JPanel(new BorderLayout(6, 6));
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        actions.setOpaque(false);
         JButton install = new JButton(Messages.get("button.install"));
         install.addActionListener(e -> doInstall());
         JButton launch = new JButton(Messages.get("button.launch"));
@@ -211,6 +279,8 @@ final class SheepManagerGui extends JFrame {
         update.addActionListener(e -> doCheckUpdate());
         JButton uninstall = new JButton(Messages.get("button.uninstall"));
         uninstall.addActionListener(e -> doUninstall());
+        uninstall.putClientProperty(FlatClientProperties.STYLE,
+                "foreground: " + GtkTheme.hex(GtkTheme.danger()));
         actions.add(install);
         actions.add(launch);
         actions.add(debug);
@@ -218,19 +288,30 @@ final class SheepManagerGui extends JFrame {
         actions.add(doctor);
         actions.add(update);
         actions.add(uninstall);
-        bottom.add(actions, BorderLayout.NORTH);
-        statusLabel = new JLabel(Messages.get("status.ready"));
-        statusLabel.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-        bottom.add(statusLabel, BorderLayout.SOUTH);
-        root.add(bottom, BorderLayout.SOUTH);
+        bottom.add(actions, BorderLayout.CENTER);
 
-        setContentPane(root);
-        revalidate();
-        repaint();
+        statusLabel = new JLabel(Messages.get("status.ready"));
+        statusLabel.setForeground(GtkTheme.muted());
+        statusLabel.setFont(statusLabel.getFont().deriveFont(Font.PLAIN, 12f));
+        statusLabel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, GtkTheme.border()),
+                new EmptyBorder(7, 2, 0, 2)));
+        bottom.add(statusLabel, BorderLayout.SOUTH);
+        getRootPane().setDefaultButton(install);
+        return bottom;
     }
 
     private JMenuBar buildMenu() {
         JMenuBar bar = new JMenuBar();
+        JMenu themeMenu = new JMenu(Messages.get("menu.theme"));
+        JCheckBoxMenuItem light = new JCheckBoxMenuItem(Messages.get("theme.light"), !GtkTheme.isDark());
+        light.addActionListener(e -> switchTheme(false));
+        JCheckBoxMenuItem darkItem = new JCheckBoxMenuItem(Messages.get("theme.dark"), GtkTheme.isDark());
+        darkItem.addActionListener(e -> switchTheme(true));
+        themeMenu.add(light);
+        themeMenu.add(darkItem);
+        bar.add(themeMenu);
+
         JMenu lang = new JMenu(Messages.get("menu.language"));
         JMenuItem en = new JMenuItem("English");
         en.addActionListener(e -> switchLanguage("en"));
@@ -247,16 +328,30 @@ final class SheepManagerGui extends JFrame {
 
     private void switchLanguage(String tag) {
         Messages.setLocale(tag);
+        rebuildUi();
+    }
+
+    private void switchTheme(boolean useDark) {
+        GtkTheme.apply(useDark);
+        rebuildUi();
+    }
+
+    private void rebuildUi() {
         String dirText = dirField == null ? null : dirField.getText();
+        int selectedTab = tabs == null ? 0 : tabs.getSelectedIndex();
         buildUi();
         if (dirText != null) {
             dirField.setText(dirText);
+        }
+        if (tabs != null && selectedTab >= 0 && selectedTab < tabs.getTabCount()) {
+            tabs.setSelectedIndex(selectedTab);
         }
         refreshAll();
     }
 
     private JPanel buildModsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setOpaque(false);
         modModel = new DefaultTableModel(new Object[]{
                 Messages.get("col.enabled"), Messages.get("col.id"), Messages.get("col.version"),
                 Messages.get("col.name"), Messages.get("col.source"), Messages.get("col.status")}, 0) {
@@ -267,16 +362,27 @@ final class SheepManagerGui extends JFrame {
         };
         modTable = new JTable(modModel);
         modTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        modTable.setRowHeight(24);
+        modTable.setRowHeight(30);
+        modTable.setShowVerticalLines(false);
+        modTable.setShowHorizontalLines(true);
+        modTable.setIntercellSpacing(new Dimension(0, 1));
+        modTable.setFillsViewportHeight(true);
+        modTable.getTableHeader().setReorderingAllowed(false);
+        modTable.getTableHeader().setFont(modTable.getTableHeader().getFont().deriveFont(Font.BOLD, 12f));
+        modTable.getTableHeader().setPreferredSize(new Dimension(0, 32));
         modTable.getColumnModel().getColumn(0).setMaxWidth(70);
         modTable.getColumnModel().getColumn(1).setPreferredWidth(160);
         modTable.getColumnModel().getColumn(2).setPreferredWidth(80);
         modTable.getColumnModel().getColumn(3).setPreferredWidth(170);
         modTable.getColumnModel().getColumn(4).setPreferredWidth(150);
         modTable.getColumnModel().getColumn(5).setPreferredWidth(260);
-        panel.add(new JScrollPane(modTable), BorderLayout.CENTER);
+        JScrollPane scroll = new JScrollPane(modTable);
+        scroll.getViewport().setBackground(GtkTheme.card());
+        scroll.setBorder(BorderFactory.createLineBorder(GtkTheme.border()));
+        panel.add(scroll, BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        buttons.setOpaque(false);
         JButton enable = new JButton(Messages.get("button.enable"));
         enable.addActionListener(e -> setSelectedModEnabled(true));
         JButton disable = new JButton(Messages.get("button.disable"));
@@ -297,12 +403,21 @@ final class SheepManagerGui extends JFrame {
     }
 
     private JPanel buildLogsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setOpaque(false);
         logArea = new JTextArea();
         logArea.setEditable(false);
         logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        panel.add(new JScrollPane(logArea), BorderLayout.CENTER);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        logArea.setBackground(GtkTheme.card());
+        logArea.setForeground(GtkTheme.text());
+        logArea.setCaretColor(GtkTheme.text());
+        logArea.setBorder(new EmptyBorder(10, 12, 10, 12));
+        JScrollPane scroll = new JScrollPane(logArea);
+        scroll.getViewport().setBackground(GtkTheme.card());
+        scroll.setBorder(BorderFactory.createLineBorder(GtkTheme.border()));
+        panel.add(scroll, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        buttons.setOpaque(false);
         JButton refresh = new JButton(Messages.get("button.refresh"));
         refresh.addActionListener(e -> refreshLog(true));
         buttons.add(refresh);
@@ -311,13 +426,22 @@ final class SheepManagerGui extends JFrame {
     }
 
     private JPanel buildDiagnosticsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setOpaque(false);
         diagArea = new JTextArea();
         diagArea.setEditable(false);
         diagArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        diagArea.setBackground(GtkTheme.card());
+        diagArea.setForeground(GtkTheme.text());
+        diagArea.setCaretColor(GtkTheme.text());
+        diagArea.setBorder(new EmptyBorder(10, 12, 10, 12));
         diagArea.setText(Messages.get("status.ready") + "\n");
-        panel.add(new JScrollPane(diagArea), BorderLayout.CENTER);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JScrollPane scroll = new JScrollPane(diagArea);
+        scroll.getViewport().setBackground(GtkTheme.card());
+        scroll.setBorder(BorderFactory.createLineBorder(GtkTheme.border()));
+        panel.add(scroll, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        buttons.setOpaque(false);
         JButton report = new JButton(Messages.get("button.exportReport"));
         report.addActionListener(e -> doReport());
         buttons.add(report);

@@ -55,6 +55,11 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## FlatLaf 3.8.1
+
+`sheep-installer.jar` 的图形安装器/管理器使用 FlatLaf 作为 Swing Look and Feel，并叠加 GTK/libadwaita 风格主题。
+FlatLaf 采用 Apache License 2.0——https://github.com/JFormDesigner/FlatLaf （见 jar 内 `META-INF/LICENSE`）。
+
 ## libGDX（仅编译期）
 
 `sheep-loader`、`sheep-api` 与示例针对公开的 libGDX 1.10.0 API 编译（支持的最低游戏运行时版本；兼容 2024 构建内置的 1.13.0 运行时）（`Files`、`FileHandle`、Scene2D/Scene2D.UI；Apache 2.0 许可证）。

@@ -2,6 +2,11 @@
 
 # 更新日志
 
+## 未发布 — 图形管理器 GTK/libadwaita 风格主题
+
+- 图形安装器/管理器改用 FlatLaf 3.8.1 + GTK/libadwaita 风格主题：浅色/深色主题切换（主题菜单，或 `SHEEP_THEME=light|dark` / `-Dsheep.theme=light|dark`）、卡片式标题/目录/操作区、统一表格/日志/对话框样式；保持 Java 8 与单 `sheep-installer.jar` 发布，CLI 行为不变。
+- 更新 `docs/THIRD_PARTY`（FlatLaf，Apache-2.0）与发布守卫，允许安装器内嵌 `com/formdev/flatlaf/` 类。
+
 ## 0.9.7 — 共享基线版本同步
 
 - **版本同步**：版本号同步到 **0.9.7**（`pom.xml`、`Adapter.LOADER_VERSION/API_VERSION = 0.9.7`、`Adapter.VERSION_CODE = 907`、`SheepApi.API_VERSION`、安装器常量、适配器 `loaderApi`、示例、打包脚本、CI 与函数表站点）；PC 端功能与 0.9.6 保持一致，已冻结 Java API 不变。

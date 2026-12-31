@@ -2,6 +2,11 @@
 
 # Changelog
 
+## Unreleased — GTK/libadwaita-inspired graphical manager theme
+
+- The graphical installer/manager now uses FlatLaf 3.8.1 with a GTK/libadwaita-inspired theme: light/dark switching (Theme menu, or `SHEEP_THEME=light|dark` / `-Dsheep.theme=light|dark`), card-style header/directory/action areas, and unified table/log/dialog styling; Java 8 and the single `sheep-installer.jar` distribution are unchanged, as is CLI behavior.
+- Updated `docs/THIRD_PARTY` (FlatLaf, Apache-2.0) and the release guard to allow `com/formdev/flatlaf/` classes inside the installer jar.
+
 ## 0.9.7 — Shared Baseline Version Sync
 
 - **Version sync**: synced version to **0.9.7** (`pom.xml`, `Adapter.LOADER_VERSION/API_VERSION = 0.9.7`, `Adapter.VERSION_CODE = 907`, `SheepApi.API_VERSION`, installer constants, adapter `loaderApi`, examples, packaging scripts, CI, and function-table site); PC functionality is unchanged from 0.9.6 and the frozen Java API is unchanged.

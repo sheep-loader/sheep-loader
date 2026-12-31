@@ -55,7 +55,7 @@ install.bat "D:\SteamLibrary\steamapps\common\Age of History 3"
 
 > Steam 新版（`game.jar` + `jre/`，无 `aoh3.exe`）：安装器会自动以 `game.jar` 的 SHA-256 选择适配器并在 `state.json` 记录 `launchFile`；启动脚本自动检测 `game.jar` 并用 `-cp game.jar aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher` 启动。
 > Linux 下通过 Wine 启动脚本同样支持 `game.jar`；正版 Steam 客户端运行时请保留 Steam 启动，或按需用脚本 + 已登录的 Steam。
-- Windows 下也可直接双击 `sheep-installer.jar` 打开图形管理器；已安装后运行 `sheep-mod/.sheep/bin/sheep-manager.bat`（Linux 为 `.sh`）。
+- Windows 下也可直接双击 `sheep-installer.jar` 打开图形管理器；已安装后运行 `sheep-mod/.sheep/bin/sheep-manager.bat`（Linux 为 `.sh`）。图形管理器采用 GTK/libadwaita 风格主题，可在“主题”菜单切换浅色/深色，或用环境变量 `SHEEP_THEME=light|dark` / `-Dsheep.theme=light|dark` 指定初始主题。
 
 启动：
 

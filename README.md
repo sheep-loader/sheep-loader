@@ -69,7 +69,7 @@
 | `sheep-safe-mode.bat` | 安全模式：禁用全部模组排查崩溃 |
 | `sheep-manager.bat` | 图形管理器（安装/更新、模组、日志、检查） |
 
-也可以直接双击发布包里的 `sheep-installer.jar` 打开图形管理器。
+也可以直接双击发布包里的 `sheep-installer.jar` 打开图形管理器（GTK/libadwaita 风格界面，支持浅色/深色主题；可用 `SHEEP_THEME=light|dark` 指定初始主题）。
 
 ### Linux（Wine）
 

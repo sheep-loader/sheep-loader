@@ -41,6 +41,7 @@
     <mixin.version>0.15.5+mixin.0.8.7</mixin.version>
     <gdx.version>1.10.0</gdx.version>
     <junit.version>5.10.2</junit.version>
+    <flatlaf.version>3.8.1</flatlaf.version>
   </properties>
 
   <repositories>

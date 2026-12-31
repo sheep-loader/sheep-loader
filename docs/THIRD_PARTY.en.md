@@ -55,6 +55,11 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## FlatLaf 3.8.1
+
+The graphical installer/manager in `sheep-installer.jar` uses FlatLaf as its Swing Look and Feel with a GTK/libadwaita-inspired theme.
+FlatLaf is licensed under the Apache License 2.0 — https://github.com/JFormDesigner/FlatLaf (see `META-INF/LICENSE` inside the jar).
+
 ## libGDX (compile-time only)
 
 `sheep-loader`, `sheep-api` and examples compile against the public libGDX 1.10.0 API (lowest supported game runtime; compatible with the 1.13.0 runtime bundled in 2024 builds) (`Files`, `FileHandle`, Scene2D/Scene2D.UI; Apache License 2.0).

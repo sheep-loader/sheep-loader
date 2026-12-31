@@ -23,6 +23,10 @@ FORBIDDEN_ENTRY_PREFIXES = (
     "aoc/", "com/badlogic/", "com/codedisaster/", "org/lwjgl/", "org/lwjgl3/",
     "jre/", "settings/", "audio/", "gfx/", "ui/", "map/",
 )
+INSTALLER_THIRD_PARTY_CLASSES = (
+    "com/formdev/flatlaf/",
+    "META-INF/versions/9/com/formdev/flatlaf/",
+)
 FORBIDDEN_ENTRY_EXT = (".exe", ".dll", ".so", ".dylib", ".ogg", ".ttf", ".otf", ".png", ".jpg", ".jpeg", ".gif", ".apk", ".dex")
 MAX_FILE_BYTES = 2 * 1024 * 1024
 
@@ -63,11 +67,12 @@ def inspect_jar(path, rel, errors):
                     fail(errors, f"{rel}: contains forbidden game/engine entry {name}")
                 if any(low.endswith(ext) for ext in FORBIDDEN_ENTRY_EXT):
                     fail(errors, f"{rel}: contains forbidden binary/asset entry {name}")
-                if low.endswith(".class") and name != "module-info.class":
+                if low.endswith(".class") and name != "module-info.class" and not name.endswith("/module-info.class"):
                     if lib_name is not None:
                         if not any(name.startswith(p) for p in RUNTIME_LIBS[lib_name]):
                             fail(errors, f"{rel}: unexpected class outside library namespace: {name}")
-                    elif not name.startswith("sheep/"):
+                    elif not (name.startswith("sheep/")
+                              or (rel == "sheep-installer.jar" and name.startswith(INSTALLER_THIRD_PARTY_CLASSES))):
                         fail(errors, f"{rel}: class outside sheep/ namespace: {name}")
                 if name.startswith("game/") and not name.startswith("game/sheep_example/"):
                     fail(errors, f"{rel}: contains game/ data entry {name}")

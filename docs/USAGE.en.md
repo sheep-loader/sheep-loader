@@ -55,7 +55,7 @@ Or place the release package into the game directory (the level containing `aoh3
 
 > New Steam layout (`game.jar` + `jre/`, no `aoh3.exe`): the installer automatically selects the adapter by `game.jar`'s SHA-256 and records `launchFile` in `state.json`; launch scripts auto-detect `game.jar` and launch with `-cp game.jar aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher`.
 > On Linux, Wine launch scripts also support `game.jar`; when running the official Steam client, keep launching through Steam, or use the scripts with a logged-in Steam as needed.
-- On Windows you can also double-click `sheep-installer.jar` directly to open the graphical manager; once installed, run `sheep-mod/.sheep/bin/sheep-manager.bat` (`.sh` on Linux).
+- On Windows you can also double-click `sheep-installer.jar` directly to open the graphical manager; once installed, run `sheep-mod/.sheep/bin/sheep-manager.bat` (`.sh` on Linux). The graphical manager uses a GTK/libadwaita-inspired theme; switch light/dark from the Theme menu, or set `SHEEP_THEME=light|dark` / `-Dsheep.theme=light|dark` for the initial theme.
 
 Launch:
 
