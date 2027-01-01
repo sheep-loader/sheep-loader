@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader)](https://github.com/sheep-loader/sheep-loader/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-A PC mod loader for *Age of History 3* (current version **0.9.7**).
+A PC mod loader for *Age of History 3* (current version **1.0.0**, the first stable 1.0 release).
 
 Supports Mixin/ASM bytecode, data/resource/language overrides, declarative rules, JavaScript scripts, code mods, and custom Scene2D UI. After installation it only adds `sheep-mod/` and does not modify original game files. The loader starts through scripts under `sheep-mod/.sheep/bin/`, while the original Steam launch entry remains unchanged.
 
@@ -14,7 +14,7 @@ Supports Mixin/ASM bytecode, data/resource/language overrides, declarative rules
 - **Mod directory**: `sheep-mod/`
 - **Supported platforms**: Windows; Linux via Wine
 - **License**: GPL-3.0-or-later or a closed-source license with written authorization (see the end of this document)
-- **Live-game verification**: The 0.9.3 baseline has been verified by the author and multiple invited testers through long live-game sessions without issues; for 0.9.7 changes see [docs/CHANGELOG.en.md](docs/CHANGELOG.en.md), and for verification records see [docs/TESTING.en.md](docs/TESTING.en.md).
+- **Live-game verification**: The 0.9.3 baseline has been verified by the author and multiple invited testers through long live-game sessions without issues; for 1.0.0 changes see [docs/CHANGELOG.en.md](docs/CHANGELOG.en.md), and for verification records see [docs/TESTING.en.md](docs/TESTING.en.md).
 
 ## Key Features
 
@@ -104,7 +104,7 @@ To install a mod, place it in `sheep-mod/`: a folder containing `mod.json`, or a
   java -jar sheep-installer.jar report --game-dir "<game directory>" --output sheep-report.zip
   ```
 
-- Update checks are offline by default; after configuring an update source, use `check-update` to check for updates. `versionCode` is a monotonically increasing numeric code (currently `907`), and a larger value is treated as a newer version.
+- Update checks are offline by default; after configuring an update source, use `check-update` to check for updates. `versionCode` is a monotonically increasing numeric code (currently `1000`), and a larger value is treated as a newer version.
 
 For the full CLI, update sources, rollback, portable launch, mod installation/signing, and troubleshooting, see [docs/USAGE.en.md](docs/USAGE.en.md).
 

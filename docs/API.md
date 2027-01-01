@@ -1,6 +1,6 @@
 [中文](API.md) | [English](API.en.md)
 
-# Sheep API 0.9.7
+# Sheep API 1.0.0
 
 > 公开 Java API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；`mod.json` 自 **0.9.5** 起硬切 Fabric 风格 **`schemaVersion: 3`**；跨 0.9.0+ / 1.0+ 的 `depends.sheeploader` / `depends["sheep.api"]` 写法与迁移规范见 [API 稳定性规范](API_STABILITY.md)，完整格式见 [Mod 格式](MOD_FORMAT.md)。
 > 平台能力矩阵（PC 对比 Android、脚本/Mixin/原生按钮/真机验收状态）见 [平台能力矩阵](PLATFORMS.md)；函数表网页见 `site/sheep-api/index.html`。

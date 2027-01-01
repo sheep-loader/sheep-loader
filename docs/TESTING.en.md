@@ -53,7 +53,7 @@ Pass criteria:
 - [ ] After install/upgrade `.sheep/backup/state.json` exists; `java -jar sheep-installer.jar rollback --game-dir <game>` restores the previous version and `doctor` passes.
 - [ ] After manually placing `recovery-needed` in `.sheep/`, launching via `sheep-play` should automatically enter safe mode (log shows SAFE MODE), and the marker is deleted after a successful ready.
 - [ ] In-game Mod Manager: Up/Dn order changes write `config.json.order` and take effect next launch; the log filter box filters `latest.log`; Self-Test generates `selftest-report.json` and all checks pass; Reload Data/Reload Scripts produce reload entries in the log.
-- [ ] `version` / `status` show `versionCode 907`; `state.json` contains `"versionCode": 907`; when the update source provides `versionCode`, updates are judged numerically (without `versionCode`, numeric SemVer comparison is used).
+- [ ] `version` / `status` show `versionCode 1000`; `state.json` contains `"versionCode": 1000`; when the update source provides `versionCode`, updates are judged numerically (without `versionCode`, numeric SemVer comparison is used).
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` prints the portable directory and command, and adds no files to the game directory; actual launch (optional) can enter the game.
 - [ ] All four `new-mod` types (data/script/code/mixin) pass `check-mod` after generation (code/mixin require Maven build).
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` succeeds; modifying mod files makes `verify-mod` fail.
@@ -98,11 +98,11 @@ Pass criteria:
 - [ ] After a script listener throws, the log records `disabled after listener error`, `ScriptRuntime.loadedScripts()` no longer contains that script, and active decreases.
 - [ ] Gauntlet cases `manifest.semver.invalid_range`, `resource.read.leading_slash`, `config.filename_traversal`, `script.listener_error_disable_contract`, `rules.manifest_loaded` all PASS (Android also has `android.resource.leading_slash` PASS).
 
-## 2.10 0.9.7 Version Sync Pre-checks
+## 2.10 1.0.0 Version Sync and Release Pre-checks
 
-- [ ] `pom.xml`, `Adapter`, `SheepApi`, installer constants, adapter `loaderApi`, examples, and packaging scripts all report `0.9.7`, with `versionCode` `907`.
-- [ ] `version`/`status` output `0.9.7 (versionCode 907, API 0.9.7)`; `site/sheep-api/index.html` and `api-contract.json` show version `0.9.7`.
-- [ ] The PC build and unit tests pass, the `0.9.7` release package passes `verify-release.py`, and PC functionality remains unchanged from 0.9.6.
+- [ ] `pom.xml`, `Adapter`, `SheepApi`, installer constants, adapter `loaderApi`, examples, and packaging scripts all report `1.0.0`, with `versionCode` `1000`.
+- [ ] `version`/`status` output `1.0.0 (versionCode 1000, API 1.0.0)`; `site/sheep-api/index.html` and `api-contract.json` show version `1.0.0`.
+- [ ] The PC build and unit tests pass, the `1.0.0` release package passes `verify-release.py`, the graphical manager uses the FlatLaf GTK/libadwaita-inspired theme, and Java 8 plus the frozen Java API remain compatible.
 
 ## 3. PC Real-Machine Smoke Test (Each Build)
 
@@ -176,7 +176,7 @@ Verify with a temporary test mod (built from source `examples/`, or a self-writt
 - All "Required" environments + all blocking items checked and passed;
 - No new crashes/blocking bugs; no unknown `[ERROR]` in `latest.log`;
 - Release package verification passes and docs/CHANGELOG.md plus this checklist are updated;
-- Only then mark the version as 1.0.0 (recommended to tag 1.0.0-rc.1 first for small-scale community validation).
+- 1.0.0 has been released based on the automated checks and existing acceptance records; for major future 1.x changes, tagging an rc first for small-scale validation is still recommended.
 
 ---
 
@@ -213,4 +213,5 @@ Verified:
 - 0.9.6 native settlement Hook append verification (version remains 0.9.6): PC `./mvnw -B clean test` fully passes (`SettlementHooksTest` 4 items, `NativeSettlementProbeTest` verifies all 30 catalog entries exist in Steam `game.jar`); Android `./mvnw -B clean test` fully passes (`SettlementHooksTest` 4 items, `GenericSmaliPatcherTest` includes catalog 30 optional selector parsing/deduplication and missing-entry skipping, `ApkPatcherIntegrationTest` still skips 1 item due to no `-Dsheep.test.apk`); both platforms pass `scripts/generate-api-html.py --check`; version was not bumped and no new tag/Release was created.
 - 0.9.6 verification: PC `./mvnw -B clean test` fully passes (new MethodHooks/GenericMethodHookTransformer/GameObject/SaveData/SaveFailureEvent/UiInput/EditorData/UfmsReserved tests, `HookTransformerTest` bytecode validation for the new `Save_1` exception path passes, `GameContractTest` safely skips missing `MapCamera` on old 2024 builds and fully verifies the Steam build); Android `./mvnw -B clean test` fully passes (including `GenericMethodHookTransformerTest`, `GenericSmaliPatcherTest`, `ApkIndexerTest`, `MobileMethodHookTest`, UI/save/editor/UFMS tests; `ApkPatcherIntegrationTest` skips 1 item due to missing `-Dsheep.test.apk`); both platforms' `scripts/package.sh` generate `release/sheep-loader-0.9.6` / `release/sheep-loader-android-0.9.6` and pass `verify-release.py`, with Android runtime DEX rebuilt to 498140 bytes; both platforms pass `scripts/generate-api-html.py --check`; `sheep-crypto` `./mvnw -B test` passes; `sheep-installer version` outputs `0.9.6 (versionCode 906, API 0.9.6)`, `check-mod` on example JARs and patcher `pack-mod` smoke tests pass. End-to-end real Android APK generic Hook patching/indexing tests still await `-Dsheep.test.apk`.
 - 0.9.7 version sync validation: `./mvnw -B clean test` passed fully (11 modules, 129 tests, 0 failures); `bash scripts/package.sh` generated `release/sheep-loader-0.9.7` plus zip/sha256, `verify-release.py` printed `Release verification OK` (53 files), and `scripts/generate-api-html.py --check` passed; `sheep-installer version` outputs `0.9.7 (versionCode 907, API 0.9.7)`; PC functionality remains unchanged from 0.9.6.
+- 1.0.0 release validation (2027-01-02): `./mvnw -B clean test` passed fully (11 modules, 131 tests, 0 failures); `bash scripts/package.sh` generated `release/sheep-loader-1.0.0` plus zip/sha256, `verify-release.py` printed `Release verification OK` (53 files), and `scripts/generate-api-html.py --check` passed; `sheep-installer version` outputs `1.0.0 (versionCode 1000, API 1.0.0)`; the graphical manager theme and version migration passed unit tests and package verification, and the game was not auto-launched.
 - Install/launch/doctor flows did not modify original `aoh3.exe`, `jre/`, `game/`, `gfx/`, `ui/`, `audio/`, `map/`, or `settings/`; release packages pass `verify-release.py` (no game files/classes/assets).

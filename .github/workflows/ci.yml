@@ -54,7 +54,7 @@ jobs:
             cp "$HOME/.m2/repository/org/ow2/asm/$a/9.6/$a-9.6.jar" runtime-libs/
           done
           bash scripts/package.sh
-          ls -l release/sheep-loader-0.9.7-windows-linux.zip release/sheep-loader-0.9.7-src.zip
+          ls -l release/sheep-loader-1.0.0-windows-linux.zip release/sheep-loader-1.0.0-src.zip
 
       - name: Upload release archive artifacts
         uses: actions/upload-artifact@v5

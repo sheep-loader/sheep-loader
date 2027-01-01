@@ -1,6 +1,6 @@
 [中文](RULES.md) | [English](RULES.en.md)
 
-# Sheep Declarative Rules (JSON, 0.9.7)
+# Sheep Declarative Rules (JSON, 1.0.0)
 
 You can modify gameplay with JSON rules without writing Java or JavaScript: a rules mod is an ordinary data mod that declares `rules` in `mod.json`; `sheep-api` reuses the event bus and registers listeners before `LoaderReadyEvent`.
 

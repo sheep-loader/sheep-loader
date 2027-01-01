@@ -1,6 +1,6 @@
 [中文](API.md) | [English](API.en.md)
 
-# Sheep API 0.9.7
+# Sheep API 1.0.0
 
 > The public Java API has been frozen since **0.9.3**, and 1.0.0 contains no breaking changes; `mod.json` switched hard to the Fabric-style **`schemaVersion: 3`** in **0.9.5**; for `depends.sheeploader` / `depends["sheep.api"]` syntax spanning 0.9.0+ / 1.0+ and migration rules, see the [API stability guide](API_STABILITY.en.md); for the complete format see the [Mod format](MOD_FORMAT.en.md).
 > For the platform capability matrix (PC vs Android, script/Mixin/native button/real-device verification status), see the [Platform capability matrix](PLATFORMS.en.md); for the function table page, see `site/sheep-api/index.html`.

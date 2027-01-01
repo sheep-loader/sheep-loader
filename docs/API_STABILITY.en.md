@@ -1,6 +1,6 @@
 [中文](API_STABILITY.md) | [English](API_STABILITY.en.md)
 
-# API Stability and Mod Compatibility Guide (0.9.7 / 1.0)
+# API Stability and Mod Compatibility Guide (1.0.0 / 1.x)
 
 ## 1. API Freeze Declaration
 

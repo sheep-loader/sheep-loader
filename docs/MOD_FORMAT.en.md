@@ -1,6 +1,6 @@
 [中文](MOD_FORMAT.md) | [English](MOD_FORMAT.en.md)
 
-# Mod Format (0.9.7, schemaVersion 3)
+# Mod Format (1.0.0, schemaVersion 3)
 
 > Since **0.9.5**, `mod.json` uses the Fabric-style **`schemaVersion: 3`**. Legacy `schema: 2` (including top-level `loaderApi`, `game`, and `dependencies` fields) is **no longer compatible**: resolution reports `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3` and disables the Mod; the loader does not try to guess or auto-migrate old manifests. See §8 for migration mapping.
 >
@@ -167,7 +167,7 @@ The Fabric-style `jars` field adds extra JARs to the code class loading path:
 ### 4.1 Required and Optional Dependencies
 
 - Targets in `depends` must exist, not be disabled, and satisfy at least one range (all AND clauses in a string satisfied, or any one range in an array satisfied); otherwise the Mod is disabled and the reason is logged / recorded in `ModResolution.errors`; other Mods declaring a dependency on the disabled Mod are disabled recursively.
-- Virtual Mod: `sheeploader` always exists with the current loader API version (`Adapter.API_VERSION`, currently `0.9.7`). On PC, `sheep.api` comes from the actual `sheep-api.jar`; on **Android**, the built-in API automatically satisfies the `sheep.api` dependency (same version `Adapter.API_VERSION`) without installing `sheep-api.jar`.
+- Virtual Mod: `sheeploader` always exists with the current loader API version (`Adapter.API_VERSION`, currently `1.0.0`). On PC, `sheep.api` comes from the actual `sheep-api.jar`; on **Android**, the built-in API automatically satisfies the `sheep.api` dependency (same version `Adapter.API_VERSION`) without installing `sheep-api.jar`.
 - `provides` can expose this Mod under multiple alias ids; references to aliases in dependencies, `recommends`, `suggests`, `breaks`, and `conflicts` resolve to the provider and its version.
 - `recommends`/`suggests` only participate in load ordering when the target exists (provider before declarer) and log version mismatch messages; they never disable the declarer.
 - Illegal version ranges are rejected during manifest parsing, attributed to that Mod package and disable that Mod, without causing the whole resolution process to throw.

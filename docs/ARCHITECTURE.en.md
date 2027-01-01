@@ -1,6 +1,6 @@
 [中文](ARCHITECTURE.md) | [English](ARCHITECTURE.en.md)
 
-# Implementation Scope and Architecture (0.9.7)
+# Implementation Scope and Architecture (1.0.0)
 
 This document records the technical implementation scope, platform boundaries, and known limitations of the loader and API. For API signatures, see [API reference](API.en.md); for format specifications, see [Mod format](MOD_FORMAT.en.md), [Patch format](PATCH_FORMAT.en.md), and [language override format](LANGUAGE_FORMAT.en.md).
 
@@ -54,7 +54,7 @@ This document records the technical implementation scope, platform boundaries, a
 
 ---
 
-## 3. Known Limitations (0.9.7)
+## 3. Known Limitations (1.0.0)
 
 - The event system covers lifecycle, time/economy, diplomacy, construction, recruitment, movement, armies, province ownership/control, technology, loans, battle start/end, siege status/progress, laws, and event decisions; finer battle internals, AI decisions, and event option outcomes still need additional hooks/adaptation.
 - When `UiTheme.fontPath` is not set, custom UI loads the game's bundled CJK font by default (`game/fonts/NotoSansCJKkr-Regular.otf`, falling back to `DOSGothic.ttf`), so Chinese displays correctly; `ui.theme().useDefaultCjkFont(26)` / `useFont(path, size)` can also select another font or size. The 0.9.3 font rendering and new UI interactions have undergone long real-device verification by the author and multiple testers; finer resolution/UI combinations can still be regression-tested using the [acceptance checklist](TESTING.en.md) checklist.

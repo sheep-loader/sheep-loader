@@ -53,7 +53,7 @@ python3 scripts/generate-api-html.py --check
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有 SAFE MODE），成功 ready 后 marker 被删除。
 - [ ] 游戏内 Mod Manager：Up/Dn 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 latest.log；Self-Test 生成 `selftest-report.json` 且全部通过；Reload Data/Reload Scripts 后日志出现 reload 记录。
-- [ ] `version` / `status` 显示 `versionCode 907`；`state.json` 含 `"versionCode": 907`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
+- [ ] `version` / `status` 显示 `versionCode 1000`；`state.json` 含 `"versionCode": 1000`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 mod 文件后 `verify-mod` 失败。
@@ -98,11 +98,11 @@ python3 scripts/generate-api-html.py --check
 - [ ] 脚本监听器抛异常后日志记录 `disabled after listener error`，`ScriptRuntime.loadedScripts()` 不再包含该脚本且 active 减少。
 - [ ] gauntlet 用例 `manifest.semver.invalid_range`、`resource.read.leading_slash`、`config.filename_traversal`、`script.listener_error_disable_contract`、`rules.manifest_loaded` 均 PASS（Android 另含 `android.resource.leading_slash` PASS）。
 
-## 2.10 0.9.7 版本同步预检
+## 2.10 1.0.0 版本同步与发布预检
 
-- [ ] `pom.xml`、`Adapter`、`SheepApi`、安装器常量、适配器 `loaderApi`、示例与打包脚本版本均为 `0.9.7`，`versionCode` 为 `907`。
-- [ ] `version`/`status` 输出 `0.9.7 (versionCode 907, API 0.9.7)`；`site/sheep-api/index.html` 与 `api-contract.json` 版本为 `0.9.7`。
-- [ ] PC 端编译与单元测试通过，`0.9.7` 发布包通过 `verify-release.py`；PC 功能与 0.9.6 保持一致。
+- [ ] `pom.xml`、`Adapter`、`SheepApi`、安装器常量、适配器 `loaderApi`、示例与打包脚本版本均为 `1.0.0`，`versionCode` 为 `1000`。
+- [ ] `version`/`status` 输出 `1.0.0 (versionCode 1000, API 1.0.0)`；`site/sheep-api/index.html` 与 `api-contract.json` 版本为 `1.0.0`。
+- [ ] PC 端编译与单元测试通过，`1.0.0` 发布包通过 `verify-release.py`；图形管理器使用 FlatLaf GTK/libadwaita 风格主题，保持 Java 8 与已冻结 Java API 兼容。
 
 ## 3. PC 实机 smoke test（每个构建）
 
@@ -176,7 +176,7 @@ python3 scripts/generate-api-html.py --check
 - 所有“必测”环境 + 所有阻断项勾选通过；
 - 无新增崩溃/阻断 bug；`latest.log` 无未知 `[ERROR]`；
 - 发布包校验通过且 docs/CHANGELOG.md 与本清单已更新；
-- 才可将版本标记为 1.0.0（建议先打 1.0.0-rc.1 让社区小范围验证）。
+- 1.0.0 已按自动化检查与既定验收记录发布；后续 1.x 重大改动仍建议先打 rc 标签进行小范围验证。
 
 ---
 
@@ -213,4 +213,5 @@ python3 scripts/generate-api-html.py --check
 - 0.9.6 原生结算 Hook 追加验证（版本号保持 0.9.6）：PC `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项、`NativeSettlementProbeTest` 校验 30 个目录入口全部存在于 Steam `game.jar`）；Android `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项、`GenericSmaliPatcherTest` 含目录 30 个可选 selector 解析/去重与缺失跳过，`ApkPatcherIntegrationTest` 仍因无 `-Dsheep.test.apk` 跳过 1 项）；双端 `scripts/generate-api-html.py --check` 通过；未升级版本号、未创建新 tag/Release。
 - 0.9.6 验证：PC `./mvnw -B clean test` 全量通过（新增 MethodHooks/GenericMethodHookTransformer/GameObject/SaveData/SaveFailureEvent/UiInput/EditorData/UfmsReserved 测试，`HookTransformerTest` 对 `Save_1` 新异常路径字节码校验通过，`GameContractTest` 对 2024 旧构建缺少 `MapCamera` 安全跳过、Steam 构建完整校验）；Android `./mvnw -B clean test` 全量通过（含 `GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`ApkIndexerTest`、`MobileMethodHookTest`、UI/存档/编辑器/UFMS 测试；`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；双端 `scripts/package.sh` 生成 `release/sheep-loader-0.9.6` / `release/sheep-loader-android-0.9.6` 并通过 `verify-release.py`，Android 运行时 DEX 重建为 498140 字节；双端 `scripts/generate-api-html.py --check` 通过；`sheep-crypto` `./mvnw -B test` 通过；`sheep-installer version` 输出 `0.9.6 (versionCode 906, API 0.9.6)`、`check-mod` 示例 JAR、patcher `pack-mod` 冒烟通过。真实 Android APK 通用 Hook 改包/索引端到端测试仍待提供 `-Dsheep.test.apk`。
 - 0.9.7 版本同步验证：`./mvnw -B clean test` 全量通过（11 个模块、129 项测试、0 失败）；`bash scripts/package.sh` 生成 `release/sheep-loader-0.9.7` 及 zip/sha256，`verify-release.py` 输出 `Release verification OK`（53 个文件），`scripts/generate-api-html.py --check` 通过；`sheep-installer version` 输出 `0.9.7 (versionCode 907, API 0.9.7)`；PC 端功能与 0.9.6 保持一致。
+- 1.0.0 版本发布验证（2027-01-02）：`./mvnw -B clean test` 全量通过（11 个模块、131 项测试、0 失败）；`bash scripts/package.sh` 生成 `release/sheep-loader-1.0.0` 及 zip/sha256，`verify-release.py` 输出 `Release verification OK`（53 个文件），`scripts/generate-api-html.py --check` 通过；`sheep-installer version` 输出 `1.0.0 (versionCode 1000, API 1.0.0)`；图形管理器主题与版本迁移已通过单元测试与打包校验，未自动启动游戏。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。

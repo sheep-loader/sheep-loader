@@ -1,6 +1,6 @@
 [中文](BUILDING.md) | [English](BUILDING.en.md)
 
-# Building and Source Guide (0.9.7)
+# Building and Source Guide (1.0.0)
 
 ## 0. Prerequisites
 
@@ -12,7 +12,7 @@
 ```bash
 cd sheep-loader
 ./mvnw clean test                # clean build + all unit tests (no game files required)
-bash scripts/package.sh          # mvn package + assemble release/sheep-loader-0.9.7 + release guard + generate zip/checksum files
+bash scripts/package.sh          # mvn package + assemble release/sheep-loader-1.0.0 + release guard + generate zip/checksum files
 ```
 
 ### Offline Game Fixture Tests (Optional)
@@ -69,7 +69,7 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-You can also copy these 6 jars directly from the `payload/lib/` directory of an existing local 0.9.7 release package into `runtime-libs/`. See [Third-party notices](THIRD_PARTY.en.md) for detailed dependencies and licenses.
+You can also copy these 6 jars directly from the `payload/lib/` directory of an existing local 1.0.0 release package into `runtime-libs/`. See [Third-party notices](THIRD_PARTY.en.md) for detailed dependencies and licenses.
 
 ## 2. Release Package Verification and Archiving
 
@@ -77,8 +77,8 @@ The release guard `scripts/verify-release.py` inspects all files/apk/jar: it rej
 
 After the guard passes, `scripts/package.sh` automatically invokes `scripts/make_release_archive.py` (uses only the Python standard library and does not require a system `zip` command) to generate in `release/`:
 
-- `sheep-loader-0.9.7-windows-linux.zip` + `.sha256` (install directory package)
-- `sheep-loader-0.9.7-src.zip` + `.sha256` (source package containing source/documentation files in the current workspace not ignored by `.gitignore`)
+- `sheep-loader-1.0.0-windows-linux.zip` + `.sha256` (install directory package)
+- `sheep-loader-1.0.0-src.zip` + `.sha256` (source package containing source/documentation files in the current workspace not ignored by `.gitignore`)
 
 ## 3. API Function Table and CI
 
@@ -96,7 +96,7 @@ The GitHub Actions workflow is in `.github/workflows/ci.yml`; on JDK 17 it runs 
 `release/` is the local packaging output directory, ignored by `.gitignore`, and is not committed to git. Official releases are handled by `.github/workflows/release.yml`:
 
 1. Update the version in `pom.xml` and commit;
-2. Create and push a matching tag (e.g. `v0.9.7`), or manually trigger the `Release` workflow with an existing tag;
+2. Create and push a matching tag (e.g. `v1.0.0`), or manually trigger the `Release` workflow with an existing tag;
 3. The workflow verifies the tag matches the Maven version, runs tests and site checks, prepares `runtime-libs/`, runs `scripts/package.sh`, verifies `.sha256`, and finally creates/updates the GitHub Release and uploads `sheep-loader-<version>-windows-linux.zip` (with `.sha256`) and the source zip (with `.sha256`).
 
 Do not manually upload archives to the repository or commit `dist/`/`release/` into git anymore.
