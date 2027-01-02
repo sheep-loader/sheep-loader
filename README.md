@@ -12,7 +12,7 @@
 
 - **下载**：[GitHub 发布版本](https://github.com/sheep-loader/sheep-loader/releases/latest) 提供安装包、源码包及对应 `.sha256` 校验文件；本地 `release/` 仅用于开发打包，不提交到 git。
 - **模组目录**：`sheep-mod/`
-- **支持平台**：Windows；Linux 通过 Wine 运行
+- **支持平台**：Windows；Linux 默认使用原生 Java 启动 `game.jar` / `aoh3.exe`，传入 `-wine` 可回退到 Wine
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
 - **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证，未发现问题；1.0.0 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，验证记录见 [docs/TESTING.md](docs/TESTING.md)。
 
@@ -71,15 +71,17 @@
 
 也可以直接双击发布包里的 `sheep-installer.jar` 打开图形管理器（GTK/libadwaita 风格界面，支持浅色/深色主题；可用 `SHEEP_THEME=light|dark` 指定初始主题）。
 
-### Linux（Wine）
+### Linux（默认原生 Java / `-wine` 回退 Wine）
 
 ```bash
 chmod +x install.sh uninstall.sh
 ./install.sh "/path/to/Age of History 3"
 "/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh"
+# 仅在需要回退到 Wine + 游戏自带 Windows JRE 时：
+"/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh" -wine
 ```
 
-需要 Wine、`winepath` 与 X11/XWayland；Steam 的“开始游戏”仍启动原版，带模组请使用 `sheep-play`。详细环境变量与命令见 [docs/USAGE.md](docs/USAGE.md)。
+Linux 默认使用系统 Java 8+ 直接运行 `game.jar` 或 `aoh3.exe`（两者都是带 `DesktopLauncher` 的 fat jar，内含 Linux 原生库）；可用 `SHEEP_JAVA`、`SHEEP_JAVA_HOME` 或 `JAVA_HOME` 指定 Java。需要 X11/XWayland；传入 `-wine`（或 `--wine`）才会使用 Wine、`winepath` 与游戏自带 Windows JRE。Steam 的“开始游戏”仍启动原版，带模组请使用 `sheep-play`。详细环境变量与命令见 [docs/USAGE.md](docs/USAGE.md)。
 
 ### 默认安装内容
 

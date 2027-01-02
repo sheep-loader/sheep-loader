@@ -21,7 +21,7 @@
 ```text
 sheep-loader-1.0.0/
 ├─ install.bat / uninstall.bat      # Windows 安装/卸载
-├─ install.sh  / uninstall.sh       # Linux（游戏由 Wine 运行）
+├─ install.sh  / uninstall.sh       # Linux（默认原生 Java 运行 game.jar / aoh3.exe；-wine 回退 Wine）
 ├─ sheep-installer.jar              # GUI 管理器（双击）+ install/status/doctor/launch/check-update/gui 等命令
 ├─ payload/
 │  ├─ loader/sheep-agent.jar        # 加载器核心（不含游戏文件）
@@ -54,7 +54,7 @@ install.bat "D:\SteamLibrary\steamapps\common\Age of History 3"
 - 生成 `sheep-mod/.sheep/bin/` 下的 `sheep-play`、`sheep-play-debug`、`sheep-doctor`、`sheep-safe-mode`、`sheep-manager` 脚本（`.bat` / `.sh`）。
 
 > Steam 新版（`game.jar` + `jre/`，无 `aoh3.exe`）：安装器会自动以 `game.jar` 的 SHA-256 选择适配器并在 `state.json` 记录 `launchFile`；启动脚本自动检测 `game.jar` 并用 `-cp game.jar aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher` 启动。
-> Linux 下通过 Wine 启动脚本同样支持 `game.jar`；正版 Steam 客户端运行时请保留 Steam 启动，或按需用脚本 + 已登录的 Steam。
+> Linux 下默认使用原生 Java 启动 `game.jar` / `aoh3.exe`（传入 `-wine` 回退 Wine）；正版 Steam 客户端运行时请保留 Steam 启动，或按需用脚本 + 已登录的 Steam。
 - Windows 下也可直接双击 `sheep-installer.jar` 打开图形管理器；已安装后运行 `sheep-mod/.sheep/bin/sheep-manager.bat`（Linux 为 `.sh`）。图形管理器采用 GTK/libadwaita 风格主题，可在“主题”菜单切换浅色/深色，或用环境变量 `SHEEP_THEME=light|dark` / `-Dsheep.theme=light|dark` 指定初始主题。
 
 启动：
@@ -87,7 +87,7 @@ Windows 可设置同名环境变量 `SHEEP_SAFE_MODE=1`、`SHEEP_DISABLE_MODS=mo
 `sheep-cli.jar` 还支持统一命令行参数（Linux 下可直接用系统 Java；Windows 用自带 `jre\bin\java.exe`）：
 
 ```bash
-java -jar sheep-cli.jar launch --debug --game-dir <游戏目录>            # 通过脚本启动（--safe-mode / --disable-mod id / --disable-steam-api 可选）
+java -jar sheep-cli.jar launch --debug --game-dir <游戏目录>            # 通过脚本启动（--safe-mode / --disable-mod id / --disable-steam-api / -wine 可选）
 java -jar sheep-cli.jar gui --lang zh_CN --game-dir <游戏目录>           # 打开图形管理器
 java -jar sheep-cli.jar check-update --game-dir <游戏目录> [--force]    # 检查更新源
 java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # 为未知/新版游戏自动生成适配器
@@ -95,7 +95,7 @@ java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>
 
 更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"1.0.0","versionCode":1000,"url":"...","notes":"..."}`，结果缓存 3 天。`versionCode` 是独立的单调递增数值代号（当前 `Adapter.VERSION_CODE = 1000`，写入 `state.json`，`status`/`version` 可见）；有该字段时直接按数值大小判断更新，没有时回退 SemVer 逐段数字比较（`0.9.114514 < 0.10.1`）。
 
-### Linux（Wine 运行 Windows 版游戏）
+### Linux（默认原生 Java，`-wine` 回退 Wine）
 
 ```bash
 chmod +x install.sh uninstall.sh
@@ -103,12 +103,16 @@ chmod +x install.sh uninstall.sh
 "/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh"
 "/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play-debug.sh"
 "/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-doctor.sh"
+# 仅在需要回退 Wine + 游戏自带 Windows JRE 时：
+"/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh" -wine
 ./uninstall.sh "/path/to/Age of History 3" [--purge]
 ```
 
-- 需要带 32/64 位支持的 Wine、`winepath`、X11/XWayland。
+- 默认使用系统 Java 8+ 直接运行 `game.jar` 或 `aoh3.exe`（两者都是带 `DesktopLauncher` 的 fat jar，内置 Linux 原生库）；需要 X11/XWayland。
+- 可用 `SHEEP_JAVA=/path/to/java`、`SHEEP_JAVA_HOME=...` 或 `JAVA_HOME=...` 指定 Java 运行时；解析优先级依次为 `SHEEP_JAVA` → `SHEEP_JAVA_HOME` → `JAVA_HOME` → `PATH` 中的 `java`。
+- 仅传入 `-wine`（或 `--wine`）时使用带 32/64 位支持的 Wine、`winepath` 与游戏自带 `jre/bin/java.exe`；Wine 不可用时会报错并提示省略 `-wine` 改用原生 Java。`--linux-java` 保留为原生 Java 的兼容别名。
 - 安装/doctor 脚本优先使用系统 Java 8+；没有系统 Java 时自动回退到 Wine 自带 Windows JRE（`SHEEP_INSTALLER_VIA=wine` 可强制）。
-- 启动脚本始终通过 Wine 运行自带 `jre/bin/java.exe`；`SHEEP_WINE`、`WINEPREFIX`、`WINEDEBUG`、`SHEEP_DISABLE_STEAM`、`SHEEP_SAFE_MODE`、`SHEEP_DISABLE_MODS` 可覆盖。
+- `SHEEP_WINE`、`WINEPREFIX`、`WINEDEBUG`、`SHEEP_DISABLE_STEAM`、`SHEEP_SAFE_MODE`、`SHEEP_DISABLE_MODS` 可覆盖对应行为；`launch` / `portable` 的 `--linux-java` 仍作为原生 Java 别名接受。
 - Steam 的“开始游戏”仍启动原版；带 mod 请走 `sheep-play` 入口。
 
 诊断命令示例：
@@ -118,7 +122,7 @@ java -jar sheep-installer.jar doctor --game-dir "<game>"
 java -jar sheep-installer.jar preflight --game-dir "<game>"
 java -jar sheep-installer.jar report --game-dir "<game>" --output sheep-report.zip
 java -jar sheep-installer.jar rollback --game-dir "<game>"      # 恢复上一版安装备份
-java -jar sheep-installer.jar portable --game-dir "<game>" --payload "<release>/payload" [--dry-run]
+java -jar sheep-installer.jar portable --game-dir "<game>" --payload "<release>/payload" [--dry-run] [-wine]
 ```
 
 Mod 开发/分发命令示例（详见 `--help`）：

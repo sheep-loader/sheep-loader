@@ -142,7 +142,8 @@ public final class InstallerMain {
                     || "--verbose".equals(a) || "--debug".equals(a) || "--safe-mode".equals(a)
                     || "--disable-steam-api".equals(a) || "--no-update-check".equals(a)
                     || "--force".equals(a) || "--headless".equals(a) || "--dry-run".equals(a)
-                    || "--quiet".equals(a)) {
+                    || "--quiet".equals(a) || "-wine".equals(a) || "--wine".equals(a)
+                    || "--linux-java".equals(a)) {
                 flags.add(a);
             } else if ("--game-dir".equals(a) || "--game-path".equals(a) || "--payload".equals(a)
                     || "--lang".equals(a) || "--disable-mod".equals(a) || "--exe".equals(a)
@@ -328,9 +329,19 @@ public final class InstallerMain {
             System.err.println("[sheep] launch script not found: " + script + " (install the loader first)");
             return 2;
         }
-        ProcessBuilder pb = windows
-                ? new ProcessBuilder("cmd.exe", "/c", script.toString())
-                : new ProcessBuilder("bash", script.toString());
+        List<String> cmd = new ArrayList<String>();
+        if (windows) {
+            cmd.add("cmd.exe");
+            cmd.add("/c");
+            cmd.add(script.toString());
+        } else {
+            cmd.add("bash");
+            cmd.add(script.toString());
+            if (flags.contains("-wine") || flags.contains("--wine")) {
+                cmd.add("-wine");
+            }
+        }
+        ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.directory(gameDir.toFile());
         pb.inheritIO();
         Map<String, String> env = pb.environment();
@@ -365,9 +376,9 @@ public final class InstallerMain {
         out.println("  check-mod    <path> [--game-dir] Validate one mod jar/folder (manifest, API, code, mixin, load order)");
         out.println("  dump-overlay [--json]            List all active overlay targets and their contributing mods");
         out.println("  explain-path <path>              Explain which mods override/patch a game-relative file");
-        out.println("  launch       [--debug|--safe-mode] [--disable-mod <id>] [--disable-steam-api]");
+        out.println("  launch       [--debug|--safe-mode] [--disable-mod <id>] [--disable-steam-api] [-wine]");
         out.println("                                   Launch the game through the installed launcher scripts");
-        out.println("  portable     [--dry-run] [--debug|--safe-mode] [--disable-mod <id>]");
+        out.println("  portable     [--dry-run] [--debug|--safe-mode] [--disable-mod <id>] [-wine]");
         out.println("                                   Lightweight launch without installing into the game directory");
         out.println("  rollback                         Restore the previous installed loader backup");
         out.println("  new-mod      <dir> [--id <id>] [--type data|script|code|mixin]  Scaffold a new mod");
@@ -385,6 +396,9 @@ public final class InstallerMain {
         out.println();
         out.println("Common options: --game-dir/--game-path <dir>, --lang <en|zh_CN|zh_TW>, --debug, --safe-mode,");
         out.println("                --disable-mod <id> (repeatable/comma separated), --disable-steam-api, --headless.");
+        out.println("Linux only     : native Linux Java is the default for game.jar/aoh3.exe; -wine (or --wine) uses");
+        out.println("                 Wine + the bundled Windows JRE instead. --linux-java is kept as a native alias.");
+        out.println("                 SHEEP_JAVA=/path/to/java, SHEEP_JAVA_HOME, or JAVA_HOME selects the Linux Java runtime.");
         out.println();
         out.println("Safe mode: launch sheep-safe-mode (.bat/.sh), or set SHEEP_SAFE_MODE=1 / -Dsheep.safeMode=true.");
         out.println("Disable selected mods: SHEEP_DISABLE_MODS=mod.a,mod.b or -Dsheep.disableMods=mod.a,mod.b.");
@@ -558,9 +572,10 @@ public final class InstallerMain {
         System.out.println("[sheep] Installed loader " + LOADER_VERSION + " (adapter " + adapterId + ")");
         System.out.println("[sheep] Mod directory : " + sheepHome);
         System.out.println("[sheep] API mod       : " + sheepHome.resolve("sheep-api.jar") + " (id sheep.api)");
-        System.out.println("[sheep] Launch with   : " + dirBin.resolve("sheep-play.bat"));
+        boolean windowsInstall = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+        System.out.println("[sheep] Launch with   : " + dirBin.resolve(windowsInstall ? "sheep-play.bat" : "sheep-play.sh"));
         System.out.println("[sheep] Original game files were not modified.");
-        if (!Files.isRegularFile(gameDir.resolve("jre").resolve("bin").resolve("javaw.exe"))) {
+        if (windowsInstall && !Files.isRegularFile(gameDir.resolve("jre").resolve("bin").resolve("javaw.exe"))) {
             System.out.println("[sheep] WARNING: jre/bin/javaw.exe not found; sheep-play.bat expects the bundled JRE.");
         }
         return 0;
@@ -724,6 +739,7 @@ public final class InstallerMain {
         }
 
         boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+        boolean forceWine = flags.contains("-wine") || flags.contains("--wine");
         boolean debug = flags.contains("--debug");
         boolean safe = flags.contains("--safe-mode");
         List<String> jvm = new ArrayList<String>();
@@ -739,6 +755,7 @@ public final class InstallerMain {
             jvm.add(sb.toString());
         }
         List<String> cmd = new ArrayList<String>();
+        boolean useWine = false;
         if (windows) {
             Path javaExe = game.resolve("jre").resolve("bin").resolve("javaw.exe");
             if (!Files.isRegularFile(javaExe)) javaExe = game.resolve("jre").resolve("bin").resolve("java.exe");
@@ -754,7 +771,21 @@ public final class InstallerMain {
             cmd.add("-cp");
             cmd.add(target.toString());
             cmd.add("aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher");
+        } else if (!forceWine) {
+            String java = resolveLinuxJava();
+            if (java == null) {
+                System.err.println("[sheep] Linux Java runtime not found (install Java 8+, set SHEEP_JAVA=/path/to/java, or pass -wine to use Wine).");
+                return 2;
+            }
+            cmd.add(java);
+            cmd.addAll(jvm);
+            cmd.add("-Dsheep.gameDir=" + game);
+            cmd.add("-Dsheep.home=" + portableHome);
+            cmd.add("-javaagent:" + dotSheep.resolve("loader").resolve("sheep-agent.jar"));
+            cmd.add("-jar");
+            cmd.add(target.toString());
         } else {
+            useWine = true;
             String wine = System.getenv("SHEEP_WINE") == null ? "wine" : System.getenv("SHEEP_WINE");
             String gameWin = winepath(game);
             String homeWin = winepath(portableHome);
@@ -765,7 +796,7 @@ public final class InstallerMain {
                 homeWin = portableHome + " (winepath unavailable)";
                 dotWin = dotSheep + " (winepath unavailable)";
             } else if (!canRun) {
-                System.err.println("[sheep] Wine/winepath not available for portable launch on Linux.");
+                System.err.println("[sheep] Wine/winepath not available for portable launch on Linux (omit -wine to use native Linux Java).");
                 return 2;
             }
             cmd.add(wine);
@@ -791,7 +822,7 @@ public final class InstallerMain {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.directory(game.toFile());
         pb.inheritIO();
-        if (!windows) pb.environment().put("WINEDEBUG", System.getenv("WINEDEBUG") == null ? "-all" : System.getenv("WINEDEBUG"));
+        if (useWine) pb.environment().put("WINEDEBUG", System.getenv("WINEDEBUG") == null ? "-all" : System.getenv("WINEDEBUG"));
         return pb.start().waitFor();
     }
 
@@ -840,6 +871,47 @@ public final class InstallerMain {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static boolean javaExecutable(String java) {
+        if (java == null || java.trim().isEmpty()) {
+            return false;
+        }
+        String candidate = java.trim();
+        if (candidate.indexOf('/') >= 0) {
+            return Files.isExecutable(Paths.get(candidate));
+        }
+        return commandExists(candidate);
+    }
+
+    /** Resolves the native Linux Java runtime; -wine is required to opt back into Wine. */
+    private static String resolveLinuxJava() {
+        String explicit = System.getenv("SHEEP_JAVA");
+        if (explicit != null && !explicit.trim().isEmpty()) {
+            String candidate = explicit.trim();
+            return javaExecutable(candidate) ? candidate : null;
+        }
+        String sheepJavaHome = System.getenv("SHEEP_JAVA_HOME");
+        if (sheepJavaHome != null && !sheepJavaHome.trim().isEmpty()) {
+            Path candidate = Paths.get(sheepJavaHome.trim(), "bin", "java");
+            return Files.isExecutable(candidate) ? candidate.toString() : null;
+        }
+        String javaHome = System.getenv("JAVA_HOME");
+        if (javaHome != null && !javaHome.trim().isEmpty()) {
+            Path candidate = Paths.get(javaHome.trim(), "bin", "java");
+            return Files.isExecutable(candidate) ? candidate.toString() : null;
+        }
+        if (commandExists("java")) {
+            return "java";
+        }
+        String runningHome = System.getProperty("java.home");
+        if (runningHome != null && !runningHome.trim().isEmpty()) {
+            Path candidate = Paths.get(runningHome, "bin", "java");
+            if (Files.isExecutable(candidate)) {
+                return candidate.toString();
+            }
+        }
+        return null;
     }
 
     private static void writeManifest(Path dotSheep, Path state) throws IOException {

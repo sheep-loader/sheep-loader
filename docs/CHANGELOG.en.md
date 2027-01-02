@@ -2,6 +2,13 @@
 
 # Changelog
 
+## Unreleased — Native Linux Java by default and `-wine` fallback
+
+- Linux launcher scripts (`sheep-play*.sh` / `sheep-safe-mode.sh`) and installer `launch` / `portable` now default to running `game.jar` or `aoh3.exe` with system Java 8+; both are fat jars with `DesktopLauncher` and include Linux native libraries.
+- Added `-wine` / `--wine` to explicitly fall back to Wine + the game's bundled Windows JRE; `--linux-java` remains accepted as a compatibility alias for native Java.
+- Unified Java runtime resolution order: `SHEEP_JAVA` → `SHEEP_JAVA_HOME` → `JAVA_HOME` → `java` from `PATH`; Linux install output now reports `sheep-play.sh` and no longer warns about the Windows JRE being missing.
+- Updated launcher scripts, installer, and Linux argument tests; error messages mention the `-wine` fallback.
+
 ## 1.0.0 — GTK/libadwaita-inspired graphical manager theme and first stable 1.0 release
 
 - **1.0 stable release**: synced version to **1.0.0** (`pom.xml`, `Adapter.LOADER_VERSION/API_VERSION = 1.0.0`, `Adapter.VERSION_CODE = 1000`, `SheepApi.API_VERSION`, installer constants, adapter `loaderApi`, examples, packaging scripts, CI, documentation, and function-table site); the frozen Java API remains compatible.

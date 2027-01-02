@@ -2,6 +2,13 @@
 
 # 更新日志
 
+## 未发布 — Linux 默认原生 Java 与 `-wine` 回退
+
+- Linux 启动脚本（`sheep-play*.sh` / `sheep-safe-mode.sh`）与安装器 `launch` / `portable` 改为默认使用系统 Java 8+ 直接运行 `game.jar` 或 `aoh3.exe`；两者都是带 `DesktopLauncher` 的 fat jar，并包含 Linux 原生库。
+- 新增 `-wine` / `--wine` 参数用于显式回退到 Wine + 游戏自带 Windows JRE；保留 `--linux-java` 作为原生 Java 的兼容别名。
+- 统一 Java 运行时解析优先级：`SHEEP_JAVA` → `SHEEP_JAVA_HOME` → `JAVA_HOME` → `PATH` 中的 `java`；安装输出在 Linux 上显示 `sheep-play.sh`，不再误报 Windows JRE 缺失。
+- 更新启动脚本、安装器与 Linux 参数测试；`exit` 错误信息补充 `-wine` 回退提示。
+
 ## 1.0.0 — GTK/libadwaita 风格图形管理器与首个 1.0 正式版
 
 - **1.0 正式发布**：版本号同步到 **1.0.0**（`pom.xml`、`Adapter.LOADER_VERSION/API_VERSION = 1.0.0`、`Adapter.VERSION_CODE = 1000`、`SheepApi.API_VERSION`、安装器常量、适配器 `loaderApi`、示例、打包脚本、CI、文档与函数表站点）；已冻结 Java API 保持兼容。
