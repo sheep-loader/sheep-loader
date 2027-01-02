@@ -21,7 +21,7 @@ Two directory layouts are supported: the legacy fat jar `aoh3.exe`, and the new 
 ```text
 sheep-loader-1.0.0/
 ├─ install.bat / uninstall.bat      # Windows install/uninstall
-├─ install.sh  / uninstall.sh       # Linux (game runs through Wine)
+├─ install.sh  / uninstall.sh       # Linux (Wine by default; --linux-java launches game.jar with native Linux Java)
 ├─ sheep-installer.jar              # GUI manager (double-click) + install/status/doctor/launch/check-update/gui commands
 ├─ payload/
 │  ├─ loader/sheep-agent.jar        # loader core (no game files)
@@ -54,7 +54,7 @@ Or place the release package into the game directory (the level containing `aoh3
 - Generate `sheep-play`, `sheep-play-debug`, `sheep-doctor`, `sheep-safe-mode`, `sheep-manager` scripts (`.bat` / `.sh`) under `sheep-mod/.sheep/bin/`.
 
 > New Steam layout (`game.jar` + `jre/`, no `aoh3.exe`): the installer automatically selects the adapter by `game.jar`'s SHA-256 and records `launchFile` in `state.json`; launch scripts auto-detect `game.jar` and launch with `-cp game.jar aoc.kingdoms.lukasz.jakowski.desktop.DesktopLauncher`.
-> On Linux, Wine launch scripts also support `game.jar`; when running the official Steam client, keep launching through Steam, or use the scripts with a logged-in Steam as needed.
+> On Linux, launch scripts use Wine for `game.jar` by default; only when `--linux-java` is passed do they launch `game.jar` with native Linux Java. When running the official Steam client, keep launching through Steam, or use the scripts with a logged-in Steam as needed.
 - On Windows you can also double-click `sheep-installer.jar` directly to open the graphical manager; once installed, run `sheep-mod/.sheep/bin/sheep-manager.bat` (`.sh` on Linux). The graphical manager uses a GTK/libadwaita-inspired theme; switch light/dark from the Theme menu, or set `SHEEP_THEME=light|dark` / `-Dsheep.theme=light|dark` for the initial theme.
 
 Launch:
@@ -87,7 +87,7 @@ On Windows, set the same environment variables `SHEEP_SAFE_MODE=1` and `SHEEP_DI
 `sheep-cli.jar` also supports unified CLI arguments (system Java can be used on Linux; on Windows use the bundled `jre\bin\java.exe`):
 
 ```bash
-java -jar sheep-cli.jar launch --debug --game-dir <game-dir>            # launch via scripts (optional: --safe-mode / --disable-mod id / --disable-steam-api)
+java -jar sheep-cli.jar launch --debug --game-dir <game-dir>            # launch via scripts (optional: --safe-mode / --disable-mod id / --disable-steam-api / --linux-java)
 java -jar sheep-cli.jar gui --lang zh_CN --game-dir <game-dir>           # open the graphical manager
 java -jar sheep-cli.jar check-update --game-dir <game-dir> [--force]    # check the update source
 java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # auto-generate an adapter for unknown/new game builds
@@ -95,20 +95,24 @@ java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>
 
 Update checks do not use the network by default; they are enabled once an update source is configured (`-Dsheep.updateUrl=...`, environment variable `SHEEP_UPDATE_URL`, or `sheep-mod/.sheep/update-source.txt`). The source returns `{"version":"1.0.0","versionCode":1000,"url":"...","notes":"..."}`, and results are cached for 3 days. `versionCode` is an independent monotonically increasing numeric code (currently `Adapter.VERSION_CODE = 1000`, written to `state.json`, visible in `status`/`version`); when present, updates are compared directly by numeric value; otherwise it falls back to component-wise numeric SemVer comparison (`0.9.114514 < 0.10.1`).
 
-### Linux (Running the Windows Game via Wine)
+### Linux (Wine by default; `--linux-java` for native Linux Java)
 
 ```bash
 chmod +x install.sh uninstall.sh
 ./install.sh "/path/to/Age of History 3"
 "/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh"
-"/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play-debug.sh"
+# Only when --linux-java is passed explicitly, launch game.jar with native Linux Java:
+"/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh" --linux-java
+"/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play-debug.sh" --linux-java
+"/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-safe-mode.sh" --linux-java
 "/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-doctor.sh"
 ./uninstall.sh "/path/to/Age of History 3" [--purge]
 ```
 
-- Requires Wine with 32/64-bit support, `winepath`, and X11/XWayland.
+- By default this still requires Wine with 32/64-bit support, `winepath`, and X11/XWayland, and launches through the game's bundled `jre/bin/java.exe`.
+- Only when `--linux-java` is passed (`sheep-play` / `sheep-play-debug` / `sheep-safe-mode`, or `sheep-installer.jar launch|portable --linux-java`) does it launch `game.jar` with the system Linux Java; `aoh3.exe` still requires Wine. Use `SHEEP_JAVA=/path/to/java`, `SHEEP_JAVA_HOME=...`, or `JAVA_HOME` to select a Java 8+ runtime.
 - Install/doctor scripts prefer system Java 8+; when no system Java exists, they fall back to the Windows JRE bundled with Wine (`SHEEP_INSTALLER_VIA=wine` forces this).
-- Launch scripts always run the bundled `jre/bin/java.exe` through Wine; `SHEEP_WINE`, `WINEPREFIX`, `WINEDEBUG`, `SHEEP_DISABLE_STEAM`, `SHEEP_SAFE_MODE`, and `SHEEP_DISABLE_MODS` can override behavior.
+- `SHEEP_WINE`, `WINEPREFIX`, `WINEDEBUG`, `SHEEP_DISABLE_STEAM`, `SHEEP_SAFE_MODE`, and `SHEEP_DISABLE_MODS` can override launch behavior.
 - Steam's "Play" still launches the vanilla game; use the `sheep-play` entry point for modded play.
 
 Diagnostic command examples:
@@ -118,7 +122,7 @@ java -jar sheep-installer.jar doctor --game-dir "<game>"
 java -jar sheep-installer.jar preflight --game-dir "<game>"
 java -jar sheep-installer.jar report --game-dir "<game>" --output sheep-report.zip
 java -jar sheep-installer.jar rollback --game-dir "<game>"      # restore the previous install backup
-java -jar sheep-installer.jar portable --game-dir "<game>" --payload "<release>/payload" [--dry-run]
+java -jar sheep-installer.jar portable --game-dir "<game>" --payload "<release>/payload" [--dry-run] [--linux-java]
 ```
 
 Mod development/distribution command examples (see `--help` for details):

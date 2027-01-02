@@ -12,7 +12,7 @@ Supports Mixin/ASM bytecode, data/resource/language overrides, declarative rules
 
 - **Download**: [GitHub Releases](https://github.com/sheep-loader/sheep-loader/releases/latest) provides installer packages, source archives, and matching `.sha256` checksum files; the local `release/` directory is only for development packaging and is not committed to git.
 - **Mod directory**: `sheep-mod/`
-- **Supported platforms**: Windows; Linux via Wine
+- **Supported platforms**: Windows; Linux via Wine by default, or native Linux Java for `game.jar` when `--linux-java` is passed
 - **License**: GPL-3.0-or-later or a closed-source license with written authorization (see the end of this document)
 - **Live-game verification**: The 0.9.3 baseline has been verified by the author and multiple invited testers through long live-game sessions without issues; for 1.0.0 changes see [docs/CHANGELOG.en.md](docs/CHANGELOG.en.md), and for verification records see [docs/TESTING.en.md](docs/TESTING.en.md).
 
@@ -71,15 +71,17 @@ Common scripts are located in `sheep-mod\.sheep\bin\`:
 
 You can also double-click `sheep-installer.jar` in the release package to open the graphical manager (GTK/libadwaita-inspired UI with light/dark themes; set `SHEEP_THEME=light|dark` for the initial theme).
 
-### Linux (Wine)
+### Linux (Wine / Native Java)
 
 ```bash
 chmod +x install.sh uninstall.sh
 ./install.sh "/path/to/Age of History 3"
 "/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh"
+# Only when --linux-java is passed explicitly, launch game.jar with Linux Java:
+"/path/to/Age of History 3/sheep-mod/.sheep/bin/sheep-play.sh" --linux-java
 ```
 
-Requires Wine, `winepath`, and X11/XWayland; Steam's "Play" still starts the vanilla game, so use `sheep-play` for modded play. For detailed environment variables and commands, see [docs/USAGE.en.md](docs/USAGE.en.md).
+The default remains Wine + the bundled Windows JRE, which requires Wine, `winepath`, and X11/XWayland. For builds containing `game.jar`, pass `--linux-java` to launch with the system Linux Java instead (`SHEEP_JAVA=/path/to/java` selects a Java 8+ runtime; `aoh3.exe` still requires Wine). Steam's "Play" still starts the vanilla game, so use `sheep-play` for modded play. For detailed environment variables and commands, see [docs/USAGE.en.md](docs/USAGE.en.md).
 
 ### Default Installation Contents
 

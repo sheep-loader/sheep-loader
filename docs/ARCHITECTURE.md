@@ -64,4 +64,4 @@
 - 已内置 2024-10-21 / 2024-10-25（`aoh3.exe`）与 2026-12-19 Steam `game.jar` 三个精确适配器；其他新版可用 `gen-adapter` 自动适配。Mixin 直接依赖游戏内部类名/方法，游戏更新后若签名变化需重新适配。
 - 热重载仅覆盖数据/语言 overlay、脚本与声明式规则；Java 类字节码与 Mixin 热替换仍需重启游戏。
 - `install-mod`/`registry-install` 仅做单包安装与可选 sha256 校验，不自动解析依赖树；`import-workshop` 只导入含 sheep `mod.json` 的 Workshop 项，官方 `mod.txt` 项由游戏/Steam 原生管理。
-- 不提供原生 Linux 版或 macOS 入口；Linux 通过 Wine 运行 Windows 版游戏（`portable` 同样依赖 Wine）。
+- 不提供原生 Linux 版或 macOS 入口；Linux 默认通过 Wine 运行 Windows 版游戏。含 `game.jar` 的构建在显式传入 `--linux-java` 时可改用原生 Linux Java 启动（`portable --linux-java` 同样支持），未传该参数时保持 Wine 行为。
